@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+dist/
+publish/
+TestResults/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test results
+*.trx
+
+# Rider / JetBrains
+.idea/
+*.DotSettings.user
+
+# Diagnostics
+*.binlog

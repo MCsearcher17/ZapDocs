@@ -1,0 +1,97 @@
+# ZapDocs
+
+ZapDocs is a Windows desktop document converter built with C# / WPF on .NET 10. It converts PDF to Word, Word to PDF and Word to TXT in batches, works completely offline, and uses Microsoft Word when it is installed for better fidelity, falling back to its own built-in engines otherwise.
+
+## ZapDocs nedir
+
+ZapDocs, Windows için geliştirilmiş, tamamen çevrimdışı çalışan bir masaüstü belge dönüştürücüsüdür. C# ve WPF ile .NET 10 üzerinde yazılmıştır. Dosyalarınızı internete göndermeden PDF, Word ve metin biçimleri arasında dönüştürmenizi sağlar.
+
+## Özellikler
+
+**v1 dönüşümleri**
+
+- PDF → Word (DOCX)
+- Word → PDF
+- Word → TXT
+
+**Diğer özellikler**
+
+- **Toplu dönüşüm:** Birden fazla dosyayı sürükle bırak alanına ekleyip tek seferde dönüştürün.
+- **Çıktı klasörü seçimi:** Dönüştürülen dosyaların kaydedileceği klasörü belirleyin.
+- **Tema:** Açık ve koyu tema, Windows ayarlarını izler.
+- **Dil:** Türkçe ve İngilizce arayüz.
+- **Çevrimdışı:** Ağ bağlantısı, bulut servisi ya da harici bir araç gerektirmez.
+
+## Dönüşüm motorları
+
+ZapDocs iki tür dönüşüm motoru kullanır:
+
+- **Microsoft Word:** Bilgisayarınızda Microsoft Word kuruluysa dönüşümler otomatik olarak Word ile yapılır ve biçim uyumu daha yüksek olur.
+- **ZapDocs yerleşik motorları:** Word kurulu değilse ZapDocs'un kendi .NET motorları devreye girer.
+
+Sınırlamalar:
+
+- `.doc` (eski Word biçimi) dosyaları yalnızca Microsoft Word ile dönüştürülebilir.
+- Yerleşik PDF → Word motoru yalnızca metni, temel biçimleri ve görselleri taşır. Tablolar düz metin olarak aktarılır.
+- Taranmış PDF'ler (OCR) v1 sürümünde desteklenmez. Metin içermeyen PDF'lerin dönüştürülmesi hata ile sonuçlanır.
+
+## Gereksinimler
+
+- Windows 10 veya Windows 11 (x64)
+- Uygulamayı çalıştırmak için: .NET 10 Desktop Runtime (kendi içinde çalışan sürüm hariç)
+- Geliştirmek ve derlemek için: .NET 10 SDK
+- İsteğe bağlı: Microsoft Word (`.doc` dosyaları ve daha yüksek biçim uyumu için)
+
+## Derleme ve test
+
+Depo kökünde şu komutu çalıştırın:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\build-and-test.ps1
+```
+
+Betik sırasıyla .NET 10 SDK sürümünü denetler, paketleri geri yükler, Release yapılandırmasında derler ve testleri çalıştırır. Tüm çıktı `TestResults\test-output.txt` dosyasına kaydedilir. Bir hata olursa bu dosyanın içeriğini geliştiriciye iletmeniz yeterlidir.
+
+## Taşınabilir sürüm oluşturma
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
+```
+
+Çıktı: `dist\ZapDocs\ZapDocs.exe`
+
+Varsayılan olarak çatı bağımlı (framework-dependent) bir sürüm üretilir ve .NET 10 Desktop Runtime gerektirir. .NET'i içinde barındıran bir sürüm için:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1 -SelfContained
+```
+
+## Proje yapısı
+
+| Proje | Klasör | İçerik |
+| --- | --- | --- |
+| ZapDocs.Core | `src\ZapDocs.Core` | Dönüştürücü arayüzleri, dönüşüm servisi, hata türleri, günlükleme |
+| ZapDocs.Converters | `src\ZapDocs.Converters` | Word (COM) ve yerleşik .NET dönüştürücüleri |
+| ZapDocs.App | `src\ZapDocs.App` | WPF arayüzü, ayarlar, yerelleştirme |
+| ZapDocs.Tests | `tests\ZapDocs.Tests` | Birim ve entegrasyon testleri (xUnit) |
+
+## Ayarlar ve günlük dosyaları
+
+- Ayarlar: `%AppData%\ZapDocs\settings.json`
+- Günlük dosyaları: `%LocalAppData%\ZapDocs\logs`
+
+## Kullanılan açık kaynak kütüphaneler
+
+| Kütüphane | Sürüm | Lisans |
+| --- | --- | --- |
+| DocumentFormat.OpenXml | 3.5.1 | MIT |
+| PdfPig | 0.1.14 | Apache 2.0 |
+| CommunityToolkit.Mvvm | 8.4.0 | MIT |
+| xUnit (yalnızca testlerde) | 2.9.3 | Apache 2.0 |
+
+## Yol haritası
+
+- **v1.1:** Dönüşüm geçmişi, PDF → TXT, TXT → PDF
+- **v1.2:** Görsel ↔ PDF, PDF birleştirme ve bölme
+- **v1.3:** OCR (taranmış PDF desteği), önizleme
+- **v2.0:** Eklenti sistemi

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ZapDocs.App</RootNamespace>
+    <AssemblyName>ZapDocs</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+  </ItemGroup>
+
+  <!-- WPF's implicit usings leave out System.IO (it clashes with System.Windows.Shapes.Path); the app needs File/Path/Directory. -->
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ZapDocs.Core\ZapDocs.Core.csproj" />
+    <ProjectReference Include="..\ZapDocs.Converters\ZapDocs.Converters.csproj" />
+  </ItemGroup>
+
+  <!-- Resources\Strings.resx + Strings.tr.resx are read at runtime through Localization\Loc.cs
+       (ResourceManager "ZapDocs.App.Resources.Strings"); no designer file is generated. -->
+
+</Project>

@@ -1,0 +1,47 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZapDocs.Core", "src\ZapDocs.Core\ZapDocs.Core.csproj", "{A6115480-4558-4270-B2DE-850F70491DC4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZapDocs.Converters", "src\ZapDocs.Converters\ZapDocs.Converters.csproj", "{93931195-93EB-4F8F-9D30-167E3BFB1ED4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZapDocs.App", "src\ZapDocs.App\ZapDocs.App.csproj", "{D5EA9EE1-26B0-4ADD-B4EB-6D228B03C685}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZapDocs.Tests", "tests\ZapDocs.Tests\ZapDocs.Tests.csproj", "{5CF22150-0914-4F5F-AB6C-6D35BD593815}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{82150560-AA2C-4789-90B8-8B0DDBC9E148}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{74B40570-CE94-4CA4-9547-5D75DD78FCE7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A6115480-4558-4270-B2DE-850F70491DC4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A6115480-4558-4270-B2DE-850F70491DC4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A6115480-4558-4270-B2DE-850F70491DC4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A6115480-4558-4270-B2DE-850F70491DC4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{93931195-93EB-4F8F-9D30-167E3BFB1ED4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{93931195-93EB-4F8F-9D30-167E3BFB1ED4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{93931195-93EB-4F8F-9D30-167E3BFB1ED4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{93931195-93EB-4F8F-9D30-167E3BFB1ED4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D5EA9EE1-26B0-4ADD-B4EB-6D228B03C685}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D5EA9EE1-26B0-4ADD-B4EB-6D228B03C685}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D5EA9EE1-26B0-4ADD-B4EB-6D228B03C685}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D5EA9EE1-26B0-4ADD-B4EB-6D228B03C685}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5CF22150-0914-4F5F-AB6C-6D35BD593815}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5CF22150-0914-4F5F-AB6C-6D35BD593815}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5CF22150-0914-4F5F-AB6C-6D35BD593815}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5CF22150-0914-4F5F-AB6C-6D35BD593815}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A6115480-4558-4270-B2DE-850F70491DC4} = {82150560-AA2C-4789-90B8-8B0DDBC9E148}
+		{93931195-93EB-4F8F-9D30-167E3BFB1ED4} = {82150560-AA2C-4789-90B8-8B0DDBC9E148}
+		{D5EA9EE1-26B0-4ADD-B4EB-6D228B03C685} = {82150560-AA2C-4789-90B8-8B0DDBC9E148}
+		{5CF22150-0914-4F5F-AB6C-6D35BD593815} = {74B40570-CE94-4CA4-9547-5D75DD78FCE7}
+	EndGlobalSection
+EndGlobal
