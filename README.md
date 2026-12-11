@@ -50,7 +50,11 @@ Depo kökünde şu komutu çalıştırın:
 powershell -ExecutionPolicy Bypass -File scripts\build-and-test.ps1
 ```
 
-Betik sırasıyla .NET 10 SDK sürümünü denetler, paketleri geri yükler, Release yapılandırmasında derler ve testleri çalıştırır. Tüm çıktı `TestResults\test-output.txt` dosyasına kaydedilir. Bir hata olursa bu dosyanın içeriğini geliştiriciye iletmeniz yeterlidir.
+Ya da Dosya Gezgini'nde `scripts\run-tests.cmd` dosyasına çift tıklayın.
+
+Betik sırasıyla .NET 10 SDK sürümünü denetler, paketleri geri yükler, Release yapılandırmasında derler ve 63 testi çalıştırır. Microsoft Word kuruluysa Word motoru da gerçek Word ile sınanır. Tüm çıktı `TestResults\test-output.txt` dosyasına, ZapDocs günlükleri `TestResults\logs` klasörüne kaydedilir.
+
+Derledikten sonra uygulama: `src\ZapDocs.App\bin\Release\net10.0-windows\ZapDocs.exe`
 
 ## Taşınabilir sürüm oluşturma
 
