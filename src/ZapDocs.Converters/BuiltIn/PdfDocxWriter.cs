@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml.Wordprocessing;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
+using ZapDocs.Converters.PdfStyle;
 
 namespace ZapDocs.Converters.BuiltIn;
 
@@ -13,11 +14,12 @@ internal static class PdfDocxWriter
     private const double MarginPt = PdfParagraphBuilder.MarginPoints;
     private const int MarginTwips = 1080; // 0.75 inch
     private const double EmuPerPoint = 12700;
-    private const double DefaultBodyPt = 11;
 
     public static void Write(
         string path,
         IReadOnlyList<PdfPageModel> pages,
+        PdfTextStyle bodyStyle,
+        double[] headingSizes,
         IProgress<double>? progress,
         double progressStart,
         CancellationToken ct)
@@ -35,7 +37,7 @@ internal static class PdfDocxWriter
         main.Document.Append(body);
 
         var stylesPart = main.AddNewPart<StyleDefinitionsPart>();
-        stylesPart.Styles = BuildStyles();
+        stylesPart.Styles = PdfDocxStyles.Build(bodyStyle, headingSizes);
 
         uint nextDrawingId = 1;
         for (var pi = 0; pi < pages.Count; pi++)
@@ -103,8 +105,7 @@ internal static class PdfDocxWriter
     private static Paragraph BuildParagraph(PdfParagraphModel model)
     {
         var props = new ParagraphProperties();
-        var isHeading = model.Style != PdfParagraphStyle.Normal;
-        if (isHeading)
+        if (model.Style != PdfParagraphStyle.Normal)
         {
             props.Append(new ParagraphStyleId
             {
@@ -126,27 +127,51 @@ internal static class PdfDocxWriter
 
         foreach (var run in model.Runs)
         {
-            var text = PdfParagraphBuilder.CleanText(run.Text);
-            if (text.Length == 0)
+            if (run.Text.Length == 0)
                 continue;
 
-            var rp = new RunProperties();
-            if (run.Bold && !isHeading)
-                rp.Append(new Bold());
-            if (run.Italic)
-                rp.Append(new Italic());
-            if (!isHeading && Math.Abs(run.Size - DefaultBodyPt) >= 0.5)
+            // Every run states family, size, bold and italic itself (explicit on/off, because a heading style
+            // switches bold on); the element order follows the schema (rFonts, b, i, sz, vertAlign).
+            var rp = new RunProperties(new RunFonts
             {
-                var halfPoints = ((int)Math.Round(run.Size * 2)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                rp.Append(new FontSize { Val = halfPoints });
-                rp.Append(new FontSizeComplexScript { Val = halfPoints });
+                Ascii = run.Family,
+                HighAnsi = run.Family,
+                ComplexScript = run.Family,
+            });
+            if (run.Bold)
+            {
+                rp.Append(new Bold());
+                rp.Append(new BoldComplexScript());
+            }
+            else
+            {
+                rp.Append(new Bold { Val = false });
+                rp.Append(new BoldComplexScript { Val = false });
             }
 
-            var r = new Run();
-            if (rp.HasChildren)
-                r.Append(rp);
-            r.Append(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
-            paragraph.Append(r);
+            if (run.Italic)
+            {
+                rp.Append(new Italic());
+                rp.Append(new ItalicComplexScript());
+            }
+            else
+            {
+                rp.Append(new Italic { Val = false });
+                rp.Append(new ItalicComplexScript { Val = false });
+            }
+
+            var halfPoints = run.HalfPoints.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            rp.Append(new FontSize { Val = halfPoints });
+            rp.Append(new FontSizeComplexScript { Val = halfPoints });
+            if (run.Script != 0)
+            {
+                rp.Append(new VerticalTextAlignment
+                {
+                    Val = run.Script > 0 ? VerticalPositionValues.Superscript : VerticalPositionValues.Subscript,
+                });
+            }
+
+            paragraph.Append(new Run(rp, new Text(run.Text) { Space = SpaceProcessingModeValues.Preserve }));
         }
 
         return paragraph;
@@ -195,54 +220,4 @@ internal static class PdfDocxWriter
 
         return new Paragraph(new Run(drawing));
     }
-
-    private static Styles BuildStyles()
-    {
-        var styles = new Styles(
-            new DocDefaults(
-                new RunPropertiesDefault(
-                    new RunPropertiesBaseStyle(
-                        new RunFonts { Ascii = "Calibri", HighAnsi = "Calibri", EastAsia = "Calibri", ComplexScript = "Calibri" },
-                        new FontSize { Val = "22" },
-                        new FontSizeComplexScript { Val = "22" })),
-                new ParagraphPropertiesDefault(
-                    new ParagraphPropertiesBaseStyle(
-                        new SpacingBetweenLines { After = "120", Line = "259", LineRule = LineSpacingRuleValues.Auto }))));
-
-        styles.Append(new Style(
-            new StyleName { Val = "Normal" },
-            new PrimaryStyle())
-        {
-            Type = StyleValues.Paragraph,
-            StyleId = "Normal",
-            Default = true,
-        });
-
-        styles.Append(HeadingStyle("Heading1", "heading 1", 0, "40", "240"));
-        styles.Append(HeadingStyle("Heading2", "heading 2", 1, "32", "200"));
-        styles.Append(HeadingStyle("Heading3", "heading 3", 2, "26", "160"));
-        return styles;
-    }
-
-    private static Style HeadingStyle(string id, string name, int outlineLevel, string halfPoints, string spaceBefore) =>
-        new(
-            new StyleName { Val = name },
-            new BasedOn { Val = "Normal" },
-            new NextParagraphStyle { Val = "Normal" },
-            new UIPriority { Val = 9 },
-            new PrimaryStyle(),
-            new StyleParagraphProperties(
-                new KeepNext(),
-                new KeepLines(),
-                new SpacingBetweenLines { Before = spaceBefore, After = "80" },
-                new OutlineLevel { Val = outlineLevel }),
-            new StyleRunProperties(
-                new Bold(),
-                new BoldComplexScript(),
-                new FontSize { Val = halfPoints },
-                new FontSizeComplexScript { Val = halfPoints }))
-        {
-            Type = StyleValues.Paragraph,
-            StyleId = id,
-        };
 }

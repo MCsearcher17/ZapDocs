@@ -56,6 +56,17 @@ Betik sırasıyla .NET 10 SDK sürümünü denetler, paketleri geri yükler, Rel
 
 Derledikten sonra uygulama: `src\ZapDocs.App\bin\Release\net10.0-windows\ZapDocs.exe`
 
+## PDF → Word kalite ölçümü
+
+Bir PDF'in Word'e dönüşümünün yazı tipi, boyut, kalın/italik, aksan ve kelime aralığı açısından PDF'e ne kadar uyduğunu ölçmek için:
+
+1. PDF dosyalarınızı depo klasörünün yanındaki `ZapDocs-samples` klasörüne koyun. Bu klasör Git dışındadır; yoksa `scripts\fidelity.cmd` klasörü oluşturur ve ne koymanız gerektiğini yazar.
+2. `scripts\fidelity.cmd` dosyasına çift tıklayın. Klasördeki her PDF yerleşik motorla dönüştürülür; Word kuruluysa Word ile de dönüştürülür ve ölçülür.
+
+Sonuçlar `ZapDocs-samples\ZapDocs-fidelity\<PDF adı>\` klasörüne yazılır: `fidelity-<motor>.md` raporu ve `<PDF adı>.<motor>.docx` dosyası. Konsol çıktısının tamamı `ZapDocs-fidelity\fidelity-log.txt` dosyasına da kaydedilir.
+
+Ölçütler ve dönüşüm kuralları için [docs/FIDELITY.md](docs/FIDELITY.md), sürüm notları için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
+
 ## Taşınabilir sürüm oluşturma
 
 ```

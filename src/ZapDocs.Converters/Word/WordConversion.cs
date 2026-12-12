@@ -10,7 +10,9 @@ internal static class WordConversion
 {
     /// <summary>
     /// Opens <paramref name="input"/> in Word, lets <paramref name="save"/> write it to a temp file next to
-    /// <paramref name="output"/>, closes the document and moves the temp file onto <paramref name="output"/>.
+    /// <paramref name="output"/>, closes the document, optionally post-processes the temp file with
+    /// <paramref name="postProcess"/> (plain file work, runs off the Word thread after the document is closed) and
+    /// moves the temp file onto <paramref name="output"/>.
     /// </summary>
     public static async Task RunAsync(
         string input,
@@ -19,7 +21,8 @@ internal static class WordConversion
         CancellationToken ct,
         TimeSpan timeout,
         bool pdfInput,
-        Action<dynamic, string> save)
+        Action<dynamic, string> save,
+        Action<string>? postProcess = null)
     {
         ct.ThrowIfCancellationRequested();
         var dir = Path.GetDirectoryName(Path.GetFullPath(output)) ?? ".";
@@ -49,10 +52,14 @@ internal static class WordConversion
                 {
                     CloseDocument(doc);
                 }
-
-                ct.ThrowIfCancellationRequested();
-                File.Move(tmp, output, overwrite: true);
             }, timeout, ct).ConfigureAwait(false);
+
+            ct.ThrowIfCancellationRequested();
+            if (postProcess != null)
+                await Task.Run(() => postProcess(tmp), ct).ConfigureAwait(false);
+
+            ct.ThrowIfCancellationRequested();
+            File.Move(tmp, output, overwrite: true);
         }
         catch (OperationCanceledException)
         {

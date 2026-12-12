@@ -186,6 +186,14 @@ public static class TestHelpers
     /// <summary>Words of each PDF page, joined by spaces.</summary>
     public static IReadOnlyList<string> ReadPdfPages(string path)
     {
+        lock (ZapDocs.Converters.PdfPigGate.Sync)
+        {
+            return ReadPdfPagesCore(path);
+        }
+    }
+
+    private static IReadOnlyList<string> ReadPdfPagesCore(string path)
+    {
         using var document = PdfDocument.Open(path);
         var pages = new List<string>();
         for (var number = 1; number <= document.NumberOfPages; number++)

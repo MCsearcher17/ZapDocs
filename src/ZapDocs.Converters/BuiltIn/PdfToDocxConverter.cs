@@ -1,5 +1,6 @@
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Exceptions;
+using ZapDocs.Converters.PdfStyle;
 using ZapDocs.Core;
 
 namespace ZapDocs.Converters.BuiltIn;
@@ -37,14 +38,13 @@ public sealed class PdfToDocxConverter : IConverter
         try
         {
             ct.ThrowIfCancellationRequested();
-            var pages = ReadPages(inputPath, progress, ct);
+            var pages = ReadPages(inputPath, progress, ct, out var body);
 
-            var bodySize = PdfHeadingClassifier.DetectBodySize(pages);
-            PdfHeadingClassifier.Apply(pages, bodySize);
+            var headingSizes = PdfHeadingClassifier.Apply(pages, body);
 
             try
             {
-                PdfDocxWriter.Write(tmp, pages, progress, AnalysisShare, ct);
+                PdfDocxWriter.Write(tmp, pages, body, headingSizes, progress, AnalysisShare, ct);
                 ct.ThrowIfCancellationRequested();
                 File.Move(tmp, outputPath, true);
             }
@@ -54,7 +54,7 @@ public sealed class PdfToDocxConverter : IConverter
                     "The output file could not be written: " + ex.Message, ex);
             }
 
-            Log.Info($"PDF → DOCX (built-in): {pages.Count} page(s), body font size {bodySize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} pt.");
+            Log.Info($"PDF → DOCX (built-in): {pages.Count} page(s), body font {body.Family} {body.SizePt.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} pt.");
         }
         catch
         {
@@ -63,26 +63,51 @@ public sealed class PdfToDocxConverter : IConverter
         }
     }
 
-    private static List<PdfPageModel> ReadPages(string inputPath, IProgress<double>? progress, CancellationToken ct)
+    private static List<PdfPageModel> ReadPages(
+        string inputPath, IProgress<double>? progress, CancellationToken ct, out PdfTextStyle body)
+    {
+        lock (PdfPigGate.Sync)
+        {
+            return ReadPagesCore(inputPath, progress, ct, out body);
+        }
+    }
+
+    private static List<PdfPageModel> ReadPagesCore(
+        string inputPath, IProgress<double>? progress, CancellationToken ct, out PdfTextStyle body)
     {
         try
         {
+            // Styled glyphs (real family, size, bold, italic, scripts, word gaps) for the whole document.
+            var map = PdfStyleExtractor.Extract(inputPath, ct);
+            ct.ThrowIfCancellationRequested();
+            progress?.Report(AnalysisShare * 0.4);
+
+            if (map.Glyphs.Count == 0)
+            {
+                using var probe = PdfDocument.Open(inputPath);
+                if (probe.NumberOfPages < 1)
+                    throw new ConversionException(ConversionErrorCode.CorruptFile, "The PDF file contains no pages.");
+                throw new ConversionException(ConversionErrorCode.ScannedPdfNeedsOcr,
+                    "This PDF contains only images (scanned). Text recognition (OCR) is not supported in v1.");
+            }
+
+            body = PdfStyleStatistics.BodyStyle(map.Glyphs);
+            var byPage = map.Glyphs.GroupBy(g => g.Page).ToDictionary(g => g.Key, g => (IReadOnlyList<PdfStyledGlyph>)g.ToList());
+
             using var document = PdfDocument.Open(inputPath);
             var total = document.NumberOfPages;
             if (total < 1)
                 throw new ConversionException(ConversionErrorCode.CorruptFile, "The PDF file contains no pages.");
 
             var pages = new List<PdfPageModel>(total);
-            var totalLetters = 0;
             var failedPages = 0;
             for (var number = 1; number <= total; number++)
             {
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    var model = PdfLayoutAnalyzer.Analyze(document.GetPage(number), out var letters);
-                    totalLetters += letters;
-                    pages.Add(model);
+                    var glyphs = byPage.TryGetValue(number, out var list) ? list : Array.Empty<PdfStyledGlyph>();
+                    pages.Add(PdfLayoutAnalyzer.Analyze(document.GetPage(number), glyphs, body));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not PdfDocumentEncryptedException)
                 {
@@ -91,15 +116,11 @@ public sealed class PdfToDocxConverter : IConverter
                     pages.Add(new PdfPageModel(595, 842));
                 }
 
-                progress?.Report(AnalysisShare * number / total);
+                progress?.Report(AnalysisShare * (0.4 + 0.6 * number / total));
             }
 
             if (failedPages == total)
                 throw new ConversionException(ConversionErrorCode.CorruptFile, "None of the pages in this PDF could be read.");
-
-            if (totalLetters == 0)
-                throw new ConversionException(ConversionErrorCode.ScannedPdfNeedsOcr,
-                    "This PDF contains only images (scanned). Text recognition (OCR) is not supported in v1.");
 
             return pages;
         }

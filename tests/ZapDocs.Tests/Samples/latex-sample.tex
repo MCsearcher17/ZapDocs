@@ -1,0 +1,51 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{mathptmx}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Microelectronic Circuits I \quad Design Project}
+\rhead{Fall 2026-2027}
+\cfoot{\thepage}
+\begin{document}
+\begin{center}
+{\large\bfseries MICROELECTRONIC CIRCUITS I \textbar\ DESIGN PROJECT 2026-2027}\\[4pt]
+{\LARGE\bfseries Adjustable Linear DC Power Supply}\\[4pt]
+Ege University, Faculty of Engineering\\
+Instructor: Res.\ Asst.\ Dr.\ Mert ALTINTA\c{S}
+\end{center}
+
+\section*{1. Objective}
+Design, simulate, build and test a linear DC power supply that runs from the 230\,V\,rms\,/\,50\,Hz mains.
+The output is \emph{adjustable} and \textbf{short-circuit protected}. It must work at 40\,$^\circ$C ambient.
+
+\section*{2. Specifications}
+\textbf{S1. Input:} 230\,V rms $\pm$\,10\,\%, 50\,Hz mains.
+
+\textbf{S2. Output voltage:} adjustable from 1.5\,V to $V_{\mathrm{max}} = (N+6)$\,V with a single control.
+
+\begin{center}
+\begin{tabular}{cc}
+\hline
+$N$ & Allowed change of $V_O$ \\
+\hline
+0 - 3 & $\pm$2.0\,\% \\
+4 - 6 & $\pm$2.5\,\% \\
+7 - 9 & $\pm$3.0\,\% \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection*{Design route and score factor}
+Route B uses a Zener reference, an op-amp and a BJT pass transistor. Bonus is given for \textit{foldback} limiting.
+
+\begin{center}
+\begin{tikzpicture}[font=\small]
+\draw (0,0) rectangle (2.4,1) node[midway]{Bridge};
+\draw[->] (2.4,0.5) -- (3.4,0.5);
+\draw (3.4,0) rectangle (5.8,1) node[midway]{\textit{Filter}};
+\node at (7.0,0.5) {$V_O$, $I_O$};
+\end{tikzpicture}
+\end{center}
+\end{document}

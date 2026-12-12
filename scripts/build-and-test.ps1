@@ -102,7 +102,15 @@ if ($code -ne 0) {
 # Adım 3: derleme / Step 3: build
 Write-Log ''
 Write-Log '[3/4] Derleniyor (Release) / Building (Release)...'
-$code = Invoke-Dotnet @('build', 'ZapDocs.sln', '-c', 'Release', '--no-restore', '-clp:ErrorsOnly;Summary')
+# Açık bir ZapDocs penceresi derlenen DLL'leri kilitler / a running ZapDocs locks the DLLs being rebuilt.
+$running = @(Get-Process -Name 'ZapDocs', 'ZapDocs.Fidelity' -ErrorAction SilentlyContinue)
+if ($running.Count -gt 0) {
+    Write-Log ''
+    Write-Log ('ZapDocs açık (işlem ' + (($running | ForEach-Object { $_.Id }) -join ', ') + '). Lütfen uygulamayı kapatıp tekrar çalıştırın.')
+    Write-Log 'ZapDocs is running and locks its DLLs. Close the app and run this script again.'
+    Exit-AtStep -StepName '3 (build: ZapDocs is running)' -ExitCode 2
+}
+$code = Invoke-Dotnet @('build', 'ZapDocs.sln', '-c', 'Release', '--no-restore', '-v:minimal', '-clp:Summary')
 if ($code -ne 0) {
     Exit-AtStep -StepName '3 (build)' -ExitCode $code
 }

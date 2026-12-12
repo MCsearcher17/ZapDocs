@@ -21,3 +21,7 @@ TestResults/
 
 # Diagnostics
 *.binlog
+
+# PDF to Word fidelity measurements
+ZapDocs-fidelity/
+*.fidelity.docx

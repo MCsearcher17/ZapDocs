@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>ZapDocs.Fidelity</AssemblyName>
+    <RootNamespace>ZapDocs.Fidelity</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ZapDocs.Core\ZapDocs.Core.csproj" />
+    <ProjectReference Include="..\..\src\ZapDocs.Converters\ZapDocs.Converters.csproj" />
+  </ItemGroup>
+
+</Project>
