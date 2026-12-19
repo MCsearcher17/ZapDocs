@@ -3,6 +3,19 @@
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Her sürümün başında kısa bir İngilizce özet satırı vardır.
 Format: Keep a Changelog. Each release starts with a short English summary line.
 
+## [Unreleased]
+
+_CI and quality gate: GitHub Actions Windows build and tests on every push/PR, a fidelity regression gate over a PDF/DOCX corpus, and Word tests reported as skipped when Word is missing._
+
+### Eklendi
+
+- GitHub Actions CI (`.github/workflows/ci.yml`): her push ve pull request'te Windows'ta derleme, testler, test özeti ve fidelity regresyon kapısı; sonuçlar artifact olarak yüklenir.
+- Fidelity regresyon kapısı (`ZapDocs.Fidelity gate`, `scripts\fidelity-gate.cmd`): `tests\fidelity\baseline.json` korpusundaki PDF → Word ölçümleri ve Word → TXT çıktıları kayıtlı değerlerden kötüleşirse başarısız olur. `--update` taban değerleri yeniler.
+
+### Değişti
+
+- Word motoru testleri Word kurulu değilse veya `ZAPDOCS_SKIP_WORD=1` ayarlıysa "geçti" yerine "atlandı" (skipped) olarak raporlanıyor (`[WordFact]`).
+
 ## [1.0.1] - Unreleased
 
 _Fidelity fixes for PDF to Word conversion, plus a measurement tool. Bold text, font mapping, heading sizes, diagram text boxes, split diacritics, thin spaces, Word output post-processing and the fidelity tool._

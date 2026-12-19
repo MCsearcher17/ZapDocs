@@ -1,0 +1,91 @@
+{
+  "tolerancePercent": 0.5,
+  "corpusFolders": [
+    "tests/fidelity/corpus"
+  ],
+  "cases": [
+    {
+      "file": "tests/ZapDocs.Tests/Samples/sample.pdf",
+      "kind": "pdf-docx",
+      "metrics": {
+        "aligned": 100,
+        "family": 100,
+        "size": 100,
+        "bold": 100,
+        "italic": 100,
+        "strayDiacritics": 0,
+        "gapsMissing": 0
+      }
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/latex-sample.pdf",
+      "kind": "pdf-docx",
+      "metrics": {
+        "aligned": 100,
+        "family": 100,
+        "size": 100,
+        "bold": 100,
+        "italic": 100,
+        "strayDiacritics": 0,
+        "gapsMissing": 1
+      }
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/latex-sans.pdf",
+      "kind": "pdf-docx",
+      "metrics": {
+        "aligned": 100,
+        "family": 100,
+        "size": 100,
+        "bold": 100,
+        "italic": 100,
+        "strayDiacritics": 0,
+        "gapsMissing": 1
+      }
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/image.pdf",
+      "kind": "pdf-docx",
+      "metrics": {
+        "aligned": 100,
+        "family": 100,
+        "size": 100,
+        "bold": 100,
+        "italic": 100,
+        "strayDiacritics": 0,
+        "gapsMissing": 0
+      }
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/scanned.pdf",
+      "kind": "pdf-docx",
+      "expectError": true,
+      "note": "image-only PDF: OCR is not supported"
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/encrypted.pdf",
+      "kind": "pdf-docx",
+      "expectError": true
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/corrupt.pdf",
+      "kind": "pdf-docx",
+      "expectError": true
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/sample.docx",
+      "kind": "docx-txt",
+      "expected": "tests/fidelity/expected/sample.docx.txt"
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/empty.docx",
+      "kind": "docx-txt",
+      "expected": "tests/fidelity/expected/empty.docx.txt"
+    },
+    {
+      "file": "tests/ZapDocs.Tests/Samples/corrupt.docx",
+      "kind": "docx-txt",
+      "expectError": true
+    }
+  ]
+}

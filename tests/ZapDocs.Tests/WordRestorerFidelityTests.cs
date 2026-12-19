@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
-using Xunit.Abstractions;
 using ZapDocs.Converters.PdfStyle;
 using ZapDocs.Converters.Word;
 using W = DocumentFormat.OpenXml.Wordprocessing;
@@ -15,22 +14,9 @@ public class WordRestorerFidelityTests
     /// <summary>Longer than the engine's own watchdogs (90 s start + 120/300 s per file), so those fire first.</summary>
     private static readonly TimeSpan WordTimeout = TimeSpan.FromMinutes(7);
 
-    private readonly ITestOutputHelper _output;
-
-    public WordRestorerFidelityTests(ITestOutputHelper output)
-    {
-        _output = output;
-    }
-
-    [Fact]
+    [WordFact]
     public async Task Word_latex_sample_keeps_times_new_roman_bold_headings_gaps_and_subscripts_after_restore()
     {
-        if (!WordDetector.IsInstalled())
-        {
-            _output.WriteLine("Microsoft Word is not installed; skipping this Word fidelity test.");
-            return;
-        }
-
         using var dir = new TempDir();
         var output = dir.Combine("latex-word.docx");
 
