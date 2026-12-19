@@ -14,6 +14,11 @@ _Fidelity fixes for PDF to Word conversion, plus a measurement tool. Bold text, 
 
 ### Düzeltildi
 
+- Word → TXT (yerleşik motor): Akıllı etiket (`w:smartTag`) içindeki metin artık kaybolmuyor (Open XML SDK 3'te `SmartTagRun` sınıfı yok).
+- Word → TXT: Metin kutuları (DrawingML ve VML) bir kez okunuyor; dipnotlar ve son notlar `[1]` / `[i]` işaretiyle metnin sonuna ekleniyor.
+- Word → TXT: Paragraf içindeki sayfa sonu kelimeleri birleştirmiyor; izlenen değişikliklerde silinen metin atlanıyor, `w:moveTo` metni korunuyor; gizli metin (`w:vanish`) yazılmıyor.
+- Word → TXT: Numaralı listeler aynı soyut listeyi paylaşan `w:num` örnekleri arasında Word gibi devam ediyor; `w:numStyleLink` ve `w:lvlOverride` destekleniyor.
+- Word → TXT: İçerik denetimine sarılmış tablo satır ve hücreleri okunuyor; birleşik hücreler sütun hizasını bozmuyor. Konum sekmesi, yumuşak tire, formül metni ve C1 denetim karakterleri doğru işleniyor.
 - Kalın yazı: LaTeX "Medi" (Medium) ağırlıklı yazı tipleri artık kalın olarak aktarılıyor. Başlıklar, tablo başlıkları ve "S1. Input:" gibi etiketler kalın kalıyor.
 - Yazı tipi eşlemesi: NimbusRomNo9L gibi Times benzeri yazı tipleri Times New Roman'a, sans yazı tipleri Arial'e, daktilo yazı tipleri Courier New'e eşleniyor; Calibri'ye düşülmüyor.
 - Başlık boyutları: Başlıklar PDF'teki gerçek boyutlarıyla (ör. 14,3 pt) aktarılıyor; alt başlıklar 11 pt'ye küçülmüyor.

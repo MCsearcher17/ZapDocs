@@ -32,18 +32,21 @@ public sealed class DocxToTxtConverter : IConverter
     private static string Render(DocModel model, IProgress<double>? progress, CancellationToken ct)
     {
         var sb = new StringBuilder();
-        var total = Math.Max(1, model.Blocks.Count);
-        for (var i = 0; i < model.Blocks.Count; i++)
+        // Footnotes and endnotes follow the body text (like Word's own "Plain Text" export); headers,
+        // footers and comments are not part of the text flow and are left out.
+        var blocks = model.Blocks.Concat(model.NotesAsBlocks()).ToList();
+        var total = Math.Max(1, blocks.Count);
+        for (var i = 0; i < blocks.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            switch (model.Blocks[i])
+            switch (blocks[i])
             {
                 case DocParagraph p:
                     AppendParagraph(sb, p);
                     break;
                 case DocTable t:
                     foreach (var row in t.Rows)
-                        AppendLine(sb, string.Join("\t", row.Cells.Select(CellText)));
+                        AppendLine(sb, RowText(row));
                     break;
                 case DocPageBreak:
                     sb.Append("\r\n");
@@ -62,16 +65,27 @@ public sealed class DocxToTxtConverter : IConverter
             prefix = new string(' ', 2 * Math.Max(0, list.Level));
             if (list.Marker.Length > 0) prefix += list.Marker + " ";
         }
-        var text = p.PlainText.Replace("\r\n", "\n").Replace('\r', '\n');
+        var text = Clean(p.PlainText.Replace("\r\n", "\n").Replace('\r', '\n'));
         var lines = text.Split('\n');
         for (var i = 0; i < lines.Length; i++)
             AppendLine(sb, (i == 0 ? prefix : string.Empty) + lines[i]);
     }
 
+    /// <summary>Cells separated by tabs; a cell merged across N columns adds N-1 extra tabs so columns stay aligned.</summary>
+    private static string RowText(DocRow row) =>
+        string.Join("\t", row.Cells.Select(c => CellText(c) + new string('\t', Math.Max(0, c.GridSpan - 1))));
+
     private static string CellText(DocCell cell) =>
         string.Join(" ", cell.Paragraphs
-            .Select(p => p.PlainText.Replace("\r", string.Empty).Replace('\n', ' ').Replace('\t', ' '))
+            .Select(p => Clean(p.PlainText.Replace("\r", string.Empty).Replace('\n', ' ').Replace('\t', ' ')))
             .Where(s => s.Length > 0));
+
+    /// <summary>Drops control characters (other than tab and line feed) that some generators put in w:t.</summary>
+    private static string Clean(string s)
+    {
+        if (!s.Any(c => char.IsControl(c) && c != '\t' && c != '\n')) return s;
+        return new string(s.Where(c => !char.IsControl(c) || c == '\t' || c == '\n').ToArray());
+    }
 
     private static void AppendLine(StringBuilder sb, string line) => sb.Append(line).Append("\r\n");
 }
