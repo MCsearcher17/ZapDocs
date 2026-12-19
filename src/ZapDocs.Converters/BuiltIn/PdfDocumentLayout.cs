@@ -400,8 +400,9 @@ internal static class PdfDocumentLayout
     }
 
     /// <summary>
-    /// Marks the pages whose content reaches (about) the lowest bottom of any page, and joins a paragraph that runs on
-    /// from a full page to the next one.
+    /// Joins a paragraph that runs on from a full page (text down to about the lowest bottom of any page) to the next
+    /// page; only such a page loses its hard page break. Every other PDF page break is kept, so a page that ends
+    /// early (end of a section, a figure page) does not pull up the start of the next page.
     /// </summary>
     private static void MarkFullPages(List<PdfPageModel> pages)
     {
@@ -416,8 +417,8 @@ internal static class PdfDocumentLayout
         for (var i = 0; i < pages.Count - 1; i++)
         {
             var page = pages[i];
-            page.Full = bottoms[i] <= lowest + 2.2 * bodySize;
-            if (!page.Full || page.Blocks.Count == 0 || pages[i + 1].Blocks.Count == 0)
+            var full = bottoms[i] <= lowest + 2.2 * bodySize;
+            if (!full || page.Blocks.Count == 0 || pages[i + 1].Blocks.Count == 0)
                 continue;
 
             if (page.Blocks[^1] is PdfParagraphModel a && pages[i + 1].Blocks[0] is PdfParagraphModel b
@@ -436,6 +437,7 @@ internal static class PdfDocumentLayout
                     joined.LineSpacing = a.LineSpacing;
                     page.Blocks[^1] = joined;
                     pages[i + 1].Blocks.RemoveAt(0);
+                    page.Full = true; // the paragraph flows on: Word breaks the page inside it by itself
                 }
             }
         }

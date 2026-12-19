@@ -153,6 +153,16 @@ public static partial class DocxStyleRestorer
                 }
             }
 
+            foreach (var part in parts)
+            {
+                var breaks = RestorePageBreaks(part, glyphs);
+                if (breaks > 0)
+                {
+                    dirty.Add(part.Name);
+                    Log.Info($"Style restore: {breaks} PDF page break(s) restored in {part.Name}.");
+                }
+            }
+
             if (styles?.Root != null && UpdateStyles(styles.Root, bodyFamily, bodyHp, state.StyleStats))
                 stylesDirty = true;
 

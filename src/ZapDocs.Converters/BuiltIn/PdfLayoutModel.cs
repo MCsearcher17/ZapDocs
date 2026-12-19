@@ -314,8 +314,8 @@ internal sealed class PdfPageModel
     public List<PdfBlock> Blocks { get; } = [];
 
     /// <summary>
-    /// True when the text runs down to the bottom margin: Word then breaks the page by itself, and a hard page break
-    /// would leave an almost empty page whenever Word's text is a little taller than the PDF's.
+    /// True when the page's last paragraph runs on to the next page (it was joined with the first paragraph there):
+    /// Word breaks the page inside it by itself, so no hard page break is written.
     /// </summary>
     public bool Full { get; set; }
 

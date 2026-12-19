@@ -98,6 +98,12 @@ public class BuiltInPdfToDocxLayoutTests
         Assert.Contains(main.HeaderParts, h => h.Header.InnerText.Contains("ZapDocs Test Raporu — Gizli", StringComparison.Ordinal));
         Assert.Contains(main.FooterParts, f => f.Footer.Descendants<W.FieldCode>().Any(c => c.Text.Trim() == "PAGE"));
 
+        // Page 1 ends early (a manual page break in the source): the break is kept, page 2 is not pulled up.
+        var breaks = main.Document.Body!.Descendants<W.Break>().Where(b => b.Type?.Value == W.BreakValues.Page).ToList();
+        Assert.Single(breaks);
+        var afterBreak = BodyParagraphs(doc).SkipWhile(p => !p.StartsWith("Son paragraf", StringComparison.Ordinal)).Skip(1).First();
+        Assert.Equal("İkinci sayfa", afterBreak);
+
         // Page margins come from the PDF (LibreOffice default: 1.25 inch left and right).
         var margin = main.Document.Body!.GetFirstChild<W.SectionProperties>()!.GetFirstChild<W.PageMargin>()!;
         Assert.InRange((int)margin.Left!.Value, 1700, 1900);
