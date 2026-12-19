@@ -50,6 +50,11 @@ internal static class Program
             // Not a console (redirected): keep the default encoding.
         }
 
+        if (args.Length > 0 && args[0] == "gate")
+        {
+            return await Gate.RunAsync(args[1..]);
+        }
+
         Options options;
         try
         {
@@ -192,7 +197,7 @@ internal static class Program
         Console.WriteLine("  Report: " + reportPath);
     }
 
-    private static Measurement Measure(string docxPath, PdfStyleMap map)
+    internal static Measurement Measure(string docxPath, PdfStyleMap map)
     {
         var glyphs = map.Glyphs;
         var chars = DocxStyleInspector.Read(docxPath);
@@ -493,7 +498,7 @@ internal static class Program
         }
     }
 
-    private static string BuildReport(string label, string pdfPath, string docxPath, Measurement m)
+    internal static string BuildReport(string label, string pdfPath, string docxPath, Measurement m)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# ZapDocs fidelity: " + Cell(Path.GetFileName(pdfPath)));
@@ -622,11 +627,15 @@ internal static class Program
     private static void PrintUsage(TextWriter writer)
     {
         writer.WriteLine("Usage: ZapDocs.Fidelity <input.pdf> [--out <folder>] [--engine builtin|word|both]");
+        writer.WriteLine("       ZapDocs.Fidelity gate [--baseline <file>] [--out <folder>] [--update]");
         writer.WriteLine();
         writer.WriteLine("Converts the PDF to DOCX with each engine and measures how well the font family, size,");
         writer.WriteLine("bold/italic, diacritics and word gaps match the PDF. Writes <name>.<engine>.docx and");
         writer.WriteLine("fidelity-<engine>.md to the output folder.");
         writer.WriteLine("Default output folder: <PDF folder>\\ZapDocs-fidelity. Default engine: both when Word is installed.");
+        writer.WriteLine();
+        writer.WriteLine("gate: regression gate over the corpus in tests/fidelity/baseline.json (built-in engine).");
+        writer.WriteLine("Fails (exit code 1) when a metric is worse than its baseline. --update rewrites the baseline.");
     }
 
     private sealed class UsageException : Exception
@@ -713,11 +722,11 @@ internal static class Program
         }
     }
 
-    private sealed record Phrase(string Text, int Length, PdfTextStyle Expected, PdfTextStyle Actual, string Part, int Page);
+    internal sealed record Phrase(string Text, int Length, PdfTextStyle Expected, PdfTextStyle Actual, string Part, int Page);
 
-    private sealed record FamilyRow(string Family, int PdfCount, int DocxCount);
+    internal sealed record FamilyRow(string Family, int PdfCount, int DocxCount);
 
-    private sealed class Measurement
+    internal sealed class Measurement
     {
         public double ConvertSeconds { get; set; }
 
