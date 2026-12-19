@@ -32,7 +32,7 @@ ZapDocs iki tür dönüşüm motoru kullanır:
 Sınırlamalar:
 
 - `.doc` (eski Word biçimi) dosyaları yalnızca Microsoft Word ile dönüştürülebilir.
-- Yerleşik PDF → Word motoru yalnızca metni, temel biçimleri ve görselleri taşır. Tablolar düz metin olarak aktarılır.
+- Yerleşik PDF → Word motoru metni, temel biçimleri, tabloları, üst/alt bilgiyi ve görselleri taşır. Vektör çizimler (diyagram, devre şeması) çizim olarak aktarılmaz; yalnızca etiketleri yerinde kalır. Çok sütunlu sayfalar tek sütun olarak, doğru okuma sırasıyla aktarılır.
 - Taranmış PDF'ler (OCR) v1 sürümünde desteklenmez. Metin içermeyen PDF'lerin dönüştürülmesi hata ile sonuçlanır.
 
 ## Gereksinimler

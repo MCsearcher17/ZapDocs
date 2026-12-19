@@ -7,8 +7,9 @@ namespace ZapDocs.Converters.BuiltIn;
 
 /// <summary>
 /// Built-in PDF → DOCX engine (pure .NET: PdfPig for reading, Open XML SDK for writing). Works without Word.
-/// It rebuilds paragraphs, headings, simple lists, basic character formatting and images; it does not reproduce
-/// the exact page layout, tables or vector graphics, and it cannot read scanned PDFs (no OCR).
+/// It rebuilds paragraphs, headings, simple lists, tables, running headers and footers, page margins and indents,
+/// basic character formatting and images; it does not reproduce the exact page layout or vector graphics, and it
+/// cannot read scanned PDFs (no OCR).
 /// </summary>
 public sealed class PdfToDocxConverter : IConverter
 {
@@ -41,10 +42,11 @@ public sealed class PdfToDocxConverter : IConverter
             var pages = ReadPages(inputPath, progress, ct, out var body);
 
             var headingSizes = PdfHeadingClassifier.Apply(pages, body);
+            var setup = PdfDocumentLayout.Analyze(pages);
 
             try
             {
-                PdfDocxWriter.Write(tmp, pages, body, headingSizes, progress, AnalysisShare, ct);
+                PdfDocxWriter.Write(tmp, pages, body, headingSizes, setup, progress, AnalysisShare, ct);
                 ct.ThrowIfCancellationRequested();
                 File.Move(tmp, outputPath, true);
             }
@@ -54,7 +56,8 @@ public sealed class PdfToDocxConverter : IConverter
                     "The output file could not be written: " + ex.Message, ex);
             }
 
-            Log.Info($"PDF → DOCX (built-in): {pages.Count} page(s), body font {body.Family} {body.SizePt.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} pt.");
+            Log.Info($"PDF → DOCX (built-in): {pages.Count} page(s), {pages.Sum(p => p.Tables.Count())} table(s), "
+                     + $"header lines {setup.Header.Count}, footer lines {setup.Footer.Count}, body font {body.Family} {body.SizePt.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} pt.");
         }
         catch
         {

@@ -54,9 +54,10 @@ public static partial class PdfFontClassifier
         (new[] { "urwbookman", "bookmanoldstyle", "bookman" }, "Bookman Old Style"),
         (new[] { "centuryschoolbook", "centuryschl", "newcenturyschlbk", "texgyreschola", "c059", "urwschoolbook" }, "Century Schoolbook"),
         (new[] { "centurygothic", "urwgothic", "avantgarde", "texgyreadventor" }, "Century Gothic"),
-        (new[] { "calibri" }, "Calibri"),
-        (new[] { "cambria" }, "Cambria"),
-        (new[] { "georgia" }, "Georgia"),
+        // Carlito, Caladea and Gelasio are the metric-compatible open fonts LibreOffice and Google Docs embed.
+        (new[] { "calibri", "carlito" }, "Calibri"),
+        (new[] { "cambria", "caladea" }, "Cambria"),
+        (new[] { "georgia", "gelasio" }, "Georgia"),
         (new[] { "garamond" }, "Garamond"),
         (new[] { "segoeui" }, "Segoe UI"),
         (new[] { "verdana" }, "Verdana"),
