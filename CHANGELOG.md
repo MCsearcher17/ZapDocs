@@ -12,7 +12,21 @@ _Fidelity fixes for PDF to Word conversion, plus a measurement tool. Bold text, 
 - `tools\ZapDocs.Fidelity` ölçüm aracı ve `scripts\fidelity.cmd`: PDF → Word dönüşümünün yazı tipi, boyut, kalın/italik, aksan ve kelime aralığı uyumunu ölçer ve Markdown rapor üretir.
 - Word çıktısı son işlemi (`DocxStyleRestorer`): Word'ün ürettiği DOCX'te yazı tipi, boyut, kalın/italik ve kelime aralıkları PDF'ten geri yüklenir. İşlem başarısız olursa Word çıktısı olduğu gibi kalır.
 
+- Yerleşik PDF → Word motoru tabloları Word tablosu olarak aktarıyor: kenarlıklı ızgaralar (birleştirilmiş hücreler dahil), LaTeX booktabs / `\hline` gibi yalnızca yatay çizgili tablolar ve kenarlıksız tablolar. Sayı sütunları sağa, ortalanmış sütunlar ortaya hizalanıyor.
+- Yerleşik motor: her sayfada tekrarlanan üst ve alt bilgi Word üst/alt bilgisine taşınıyor; sayfa numaraları PAGE alanı oluyor, üst bilgi çizgisi korunuyor.
+- Yerleşik motor: sayfa kenar boşlukları, paragraf girintileri (asılı girinti dahil), satır aralığı ve paragraf aralıkları PDF'ten ölçülüyor; sağa hizalı tek satırlar (tarih, imza) sağa hizalanıyor.
+
 ### Düzeltildi
+
+- Yerleşik motor: "S1. Input: ..." gibi asılı girintili maddeler artık satır satır bölünmüyor.
+- Yerleşik motor: iki yana yaslı metinde son satırı neredeyse dolu olan paragraflar bir sonrakiyle birleşmiyor.
+- Yerleşik motor: sütun ve sayfa sonunda bölünen paragraflar yeniden birleştiriliyor; çok sütunlu sayfalarda okuma sırası korunuyor.
+- Yerleşik motor: Word ve LibreOffice listelerindeki Symbol/OpenSymbol madde işaretleri (U+F0B7 vb.) "•" olarak aktarılıyor; önceden kutu olarak görünüyordu.
+- Yerleşik motor: tablo metni artık sonraki paragraflarla karışmıyor ("3.171 Tablodan sonra gelen paragraf").
+- Yerleşik motor: görseller sayfa sonuna değil, PDF'teki yerlerine yerleştiriliyor; ortalanmış görseller ortalanıyor.
+- Yerleşik motor: vektör diyagram etiketleri her biri ayrı paragraf olmak yerine satır satır sekmelerle yerleştiriliyor; diyagramlar sayfayı taşırmıyor.
+- Yerleşik motor: metni alt kenara kadar dolu sayfalarda sert sayfa sonu konmuyor; Word'ün metni biraz uzun olduğunda neredeyse boş sayfalar oluşmuyor.
+- Yazı tipi eşlemesi: LibreOffice ve Google Docs'un gömdüğü Carlito, Caladea ve Gelasio yazı tipleri Calibri, Cambria ve Georgia'ya eşleniyor.
 
 - Kalın yazı: LaTeX "Medi" (Medium) ağırlıklı yazı tipleri artık kalın olarak aktarılıyor. Başlıklar, tablo başlıkları ve "S1. Input:" gibi etiketler kalın kalıyor.
 - Yazı tipi eşlemesi: NimbusRomNo9L gibi Times benzeri yazı tipleri Times New Roman'a, sans yazı tipleri Arial'e, daktilo yazı tipleri Courier New'e eşleniyor; Calibri'ye düşülmüyor.

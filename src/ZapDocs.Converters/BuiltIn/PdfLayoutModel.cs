@@ -16,6 +16,24 @@ internal sealed class PdfLine
         Recompute();
     }
 
+    /// <summary>
+    /// Creates a placeholder "line" that stands for a table or an image during the XY-cut, so that it takes its
+    /// place in the reading order. It has no glyphs and no size.
+    /// </summary>
+    public PdfLine(PdfBlock block, double left, double right, double top, double bottom)
+    {
+        Glyphs = [];
+        Block = block;
+        Left = left;
+        Right = right;
+        Top = top;
+        Bottom = bottom;
+        Baseline = top;
+    }
+
+    /// <summary>The table or image this placeholder stands for; null for a text line.</summary>
+    public PdfBlock? Block { get; }
+
     /// <summary>The glyphs of the line, left to right.</summary>
     public List<PdfStyledGlyph> Glyphs { get; }
 
@@ -32,10 +50,10 @@ internal sealed class PdfLine
     public double Size { get; private set; }
 
     /// <summary>Approximate top of the line box.</summary>
-    public double Top => Baseline + 0.8 * Size;
+    public double Top { get; private set; }
 
     /// <summary>Approximate bottom of the line box.</summary>
-    public double Bottom => Baseline - 0.25 * Size;
+    public double Bottom { get; private set; }
 
     /// <summary>True when another line sits on the same baseline (table cell, column, running header).</summary>
     public bool HasSibling { get; set; }
@@ -79,6 +97,8 @@ internal sealed class PdfLine
         Right = right;
         Baseline = baselines[baselines.Count / 2];
         Size = best / 2.0;
+        Top = Baseline + 0.8 * Size;
+        Bottom = Baseline - 0.25 * Size;
         BoldFraction = Glyphs.Count == 0 ? 0 : (double)bold / Glyphs.Count;
 
         for (var i = 0; i < Glyphs.Count; i++)
@@ -133,10 +153,17 @@ internal enum PdfAlignment
 {
     Left,
     Center,
+    Right,
 }
 
+/// <summary>A piece of page content in reading order: a paragraph, a table or an image.</summary>
+internal abstract class PdfBlock
+{
+}
+
+/// <summary>Horizontal alignment of a paragraph.</summary>
 /// <summary>A paragraph of the output document, in neutral form.</summary>
-internal sealed class PdfParagraphModel
+internal sealed class PdfParagraphModel : PdfBlock
 {
     /// <summary>Creates a paragraph and derives dominant size and bold share from the runs.</summary>
     public PdfParagraphModel(List<PdfRun> runs, double left, double right, bool isListItem, int lineCount, bool hasSibling)
@@ -181,6 +208,57 @@ internal sealed class PdfParagraphModel
     public bool IsListItem { get; }
     public int LineCount { get; }
 
+    /// <summary>Top of the first line (PDF coordinates, y up).</summary>
+    public double Top { get; init; }
+
+    /// <summary>Bottom of the last line.</summary>
+    public double Bottom { get; init; }
+
+    /// <summary>Baseline of the first line.</summary>
+    public double FirstBaseline { get; init; }
+
+    /// <summary>Baseline of the last line.</summary>
+    public double LastBaseline { get; init; }
+
+    /// <summary>Distance between the baselines of consecutive lines (0 for a one-line paragraph).</summary>
+    public double LinePitch => LineCount > 1 ? (FirstBaseline - LastBaseline) / (LineCount - 1) : 0;
+
+    /// <summary>Space before / after in points measured from the PDF (null: style default).</summary>
+    public double? SpaceBefore { get; set; }
+
+    /// <summary>Space after in points measured from the PDF (null: style default).</summary>
+    public double? SpaceAfter { get; set; }
+
+    /// <summary>Exact line height in points (diagram label rows); wins over <see cref="LineSpacing"/>.</summary>
+    public double? ExactLineHeight { get; set; }
+
+    /// <summary>Line spacing as a multiple of single spacing (null: style default).</summary>
+    public double? LineSpacing { get; set; }
+
+    /// <summary>Left edge of the first line.</summary>
+    public double FirstLineLeft { get; init; }
+
+    /// <summary>Left edge of the following lines (the first line's left edge for a one-line paragraph).</summary>
+    public double BodyLeft { get; init; }
+
+    /// <summary>Left indent from the page margin (points; negative into the margin).</summary>
+    public double IndentLeft { get; set; }
+
+    /// <summary>First-line indent relative to <see cref="IndentLeft"/> (points; negative for a hanging indent).</summary>
+    public double IndentFirstLine { get; set; }
+
+    /// <summary>
+    /// Absolute x positions (PDF points) of left tab stops; the runs contain a tab ("\t") before each piece.
+    /// Used for the label rows of diagrams. Empty for ordinary paragraphs.
+    /// </summary>
+    public List<double> TabStops { get; } = [];
+
+    /// <summary>True for the first paragraph of a text block of the XY-cut (a column or band starts here).</summary>
+    public bool StartsBlock { get; init; }
+
+    /// <summary>A page number field replaces this text in a running header or footer (null: none).</summary>
+    public string? PageNumberText { get; set; }
+
     /// <summary>True when the paragraph's line has a neighbour on the same baseline (table-like layout).</summary>
     public bool HasSibling { get; }
 
@@ -194,16 +272,24 @@ internal sealed class PdfParagraphModel
 }
 
 /// <summary>An image to embed, already encoded as PNG or JPEG. Sizes are in PDF points.</summary>
-internal sealed class PdfImageModel
+internal sealed class PdfImageModel : PdfBlock
 {
-    public PdfImageModel(byte[] data, bool isPng, double widthPt, double heightPt, double top)
+    public PdfImageModel(byte[] data, bool isPng, double widthPt, double heightPt, double top, double left = 0)
     {
         Data = data;
         IsPng = isPng;
         WidthPt = widthPt;
         HeightPt = heightPt;
         Top = top;
+        Left = left;
     }
+
+    public double Left { get; }
+    public double Right => Left + WidthPt;
+    public double Bottom => Top - HeightPt;
+
+    /// <summary>The image is centred on the page.</summary>
+    public PdfAlignment Alignment { get; set; } = PdfAlignment.Left;
 
     public byte[] Data { get; }
     public bool IsPng { get; }
@@ -223,8 +309,119 @@ internal sealed class PdfPageModel
 
     public double Width { get; }
     public double Height { get; }
+
+    /// <summary>Paragraphs, tables and images in reading order.</summary>
+    public List<PdfBlock> Blocks { get; } = [];
+
+    /// <summary>
+    /// True when the text runs down to the bottom margin: Word then breaks the page by itself, and a hard page break
+    /// would leave an almost empty page whenever Word's text is a little taller than the PDF's.
+    /// </summary>
+    public bool Full { get; set; }
+
+    /// <summary>The straight horizontal and vertical lines drawn on the page.</summary>
+    public List<PdfRuling> Rulings { get; } = [];
+
+    /// <summary>The paragraphs of the page body (not those inside tables), in reading order.</summary>
+    public IEnumerable<PdfParagraphModel> Paragraphs => Blocks.OfType<PdfParagraphModel>();
+
+    /// <summary>The tables of the page, in reading order.</summary>
+    public IEnumerable<PdfTableModel> Tables => Blocks.OfType<PdfTableModel>();
+
+    /// <summary>The images of the page, in reading order.</summary>
+    public IEnumerable<PdfImageModel> Images => Blocks.OfType<PdfImageModel>();
+}
+
+/// <summary>
+/// The labels of a vector diagram: one paragraph per text row, the labels of a row placed with tab stops at their
+/// x position. Placed in the reading order like a table, then replaced by its paragraphs.
+/// </summary>
+internal sealed class PdfFigureModel : PdfBlock
+{
+    public PdfFigureModel(double left, double right, double top, double bottom)
+    {
+        Left = left;
+        Right = right;
+        Top = top;
+        Bottom = bottom;
+    }
+
+    public double Left { get; }
+    public double Right { get; }
+    public double Top { get; }
+    public double Bottom { get; }
+    public List<PdfParagraphModel> Paragraphs { get; } = [];
+}
+
+/// <summary>Vertical merge state of a table cell (w:vMerge).</summary>
+internal enum PdfVerticalMerge
+{
+    None,
+    Restart,
+    Continue,
+}
+
+/// <summary>One cell of a table row. A cell covering several grid columns has <see cref="ColumnSpan"/> &gt; 1.</summary>
+internal sealed class PdfTableCell
+{
+    public PdfTableCell(int column, int columnSpan)
+    {
+        Column = column;
+        ColumnSpan = columnSpan;
+    }
+
+    /// <summary>First grid column.</summary>
+    public int Column { get; }
+
+    /// <summary>Number of grid columns covered.</summary>
+    public int ColumnSpan { get; }
+
+    public PdfVerticalMerge VerticalMerge { get; set; }
+
+    /// <summary>The cell text; empty for an empty cell.</summary>
     public List<PdfParagraphModel> Paragraphs { get; } = [];
 
-    /// <summary>Images ordered top to bottom.</summary>
-    public List<PdfImageModel> Images { get; } = [];
+    /// <summary>Background colour as RRGGBB, or null.</summary>
+    public string? Shading { get; set; }
+}
+
+/// <summary>A table found on a page: a grid of cells with column widths in points.</summary>
+internal sealed class PdfTableModel : PdfBlock
+{
+    public PdfTableModel(double left, double right, double top, double bottom, List<double> columnEdges)
+    {
+        Left = left;
+        Right = right;
+        Top = top;
+        Bottom = bottom;
+        ColumnEdges = columnEdges;
+    }
+
+    public double Left { get; }
+    public double Right { get; }
+    public double Top { get; }
+    public double Bottom { get; }
+
+    /// <summary>x of every column edge, left to right (column count + 1 values).</summary>
+    public List<double> ColumnEdges { get; }
+
+    public int ColumnCount => ColumnEdges.Count - 1;
+
+    /// <summary>Rows top to bottom; each row lists its cells left to right.</summary>
+    public List<List<PdfTableCell>> Rows { get; } = [];
+
+    /// <summary>Space between a cell edge and its text (points), used as the left and right cell margin.</summary>
+    public double CellPadding { get; set; } = 5.4;
+
+    /// <summary>True when the PDF draws a full grid (every cell boxed); false for rule-only or borderless tables.</summary>
+    public bool Grid { get; init; }
+
+    /// <summary>y of horizontal rules drawn in a rule-only table (booktabs): index of the row they sit above.</summary>
+    public HashSet<int> RuleAboveRows { get; } = [];
+
+    /// <summary>True when a rule is drawn under the last row.</summary>
+    public bool RuleBelowLastRow { get; set; }
+
+    /// <summary>All text of the table (for tests and logs).</summary>
+    public string Text => string.Join(" | ", Rows.Select(r => string.Join(" ; ", r.Select(c => string.Join(" ", c.Paragraphs.Select(p => p.Text))))));
 }

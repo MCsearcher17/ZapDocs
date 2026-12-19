@@ -44,11 +44,11 @@ internal static class PdfImageExtractor
             return null;
 
         if (image.TryGetPng(out var png) && png is { Length: > 0 })
-            return new PdfImageModel(png, true, width, height, box.Top);
+            return new PdfImageModel(png, true, width, height, box.Top, box.Left);
 
         var jpeg = TryGetJpeg(image);
         if (jpeg is not null)
-            return new PdfImageModel(jpeg, false, width, height, box.Top);
+            return new PdfImageModel(jpeg, false, width, height, box.Top, box.Left);
 
         return null;
     }

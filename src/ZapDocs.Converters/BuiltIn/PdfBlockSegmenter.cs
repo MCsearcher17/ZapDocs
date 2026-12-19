@@ -43,8 +43,9 @@ internal static class PdfBlockSegmenter
 
     private static double MedianSize(List<PdfLine> lines)
     {
-        var sizes = lines.Select(l => l.Size).OrderBy(s => s).ToList();
-        return Math.Max(4, sizes[sizes.Count / 2]);
+        // Placeholders (tables, images) have no text size.
+        var sizes = lines.Where(l => l.Block is null).Select(l => l.Size).OrderBy(s => s).ToList();
+        return sizes.Count == 0 ? 10 : Math.Max(4, sizes[sizes.Count / 2]);
     }
 
     /// <summary>Splits at vertical gaps of more than <paramref name="gap"/> (top band first).</summary>
