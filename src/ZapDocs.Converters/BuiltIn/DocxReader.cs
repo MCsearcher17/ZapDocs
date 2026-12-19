@@ -11,24 +11,41 @@ namespace ZapDocs.Converters.BuiltIn;
 /// <summary>Reads a .docx into a small immutable <see cref="DocModel"/> (pure Open XML SDK, no Word).</summary>
 internal sealed class DocxReader
 {
+    /// <summary>Collects a paragraph's content; a page break inside the paragraph starts a new segment.</summary>
     private sealed class ParaAcc
     {
-        public readonly List<DocRun> Runs = new();
-        public readonly List<DocImage> Images = new();
-        public bool PageBreak;
+        public sealed class Segment
+        {
+            public readonly List<DocRun> Runs = new();
+            public readonly List<DocBlock> Extras = new();
+        }
+
+        public readonly List<Segment> Segments = [new Segment()];
+
+        public Segment Current => Segments[^1];
+
+        public void PageBreak() => Segments.Add(new Segment());
     }
+
+    private sealed record NoteSource(DocNoteKind Kind, long Id, string Mark);
 
     private readonly MainDocumentPart _main;
     private readonly DocxStyles _styles;
     private readonly DocxNumbering _numbering;
     private readonly CancellationToken _ct;
+    private readonly List<NoteSource> _noteRefs = new();
+    private readonly Dictionary<(DocNoteKind, long), string> _noteMarks = new();
+    private int _textBoxDepth;
 
     private DocxReader(MainDocumentPart main, CancellationToken ct)
     {
         _main = main;
         _ct = ct;
         _styles = new DocxStyles(main);
-        _numbering = new DocxNumbering(main.NumberingDefinitionsPart?.Numbering);
+        Numbering? numbering = null;
+        try { numbering = main.NumberingDefinitionsPart?.Numbering; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { Log.Warn($"Ignoring an unreadable numbering part: {ex.Message}"); }
+        _numbering = new DocxNumbering(numbering, _styles.NumIdOfStyle);
     }
 
     /// <summary>Parses the file. Throws <see cref="ConversionException"/> for damaged, protected or locked files.</summary>
@@ -81,7 +98,76 @@ internal sealed class DocxReader
     {
         var blocks = new List<DocBlock>();
         WalkBlocks(body.ChildElements, blocks);
-        return new DocModel(blocks, ReadPageSetup(body));
+        return new DocModel(blocks, ReadPageSetup(body), ReadNotes());
+    }
+
+    // ---- footnotes / endnotes -----------------------------------------------------------------------------------
+
+    private string NoteMark(DocNoteKind kind, long id)
+    {
+        if (_noteMarks.TryGetValue((kind, id), out var mark)) return mark;
+        var n = _noteRefs.Count(r => r.Kind == kind) + 1;
+        // Word's defaults: footnotes 1, 2, 3 ...; endnotes i, ii, iii ...
+        mark = kind == DocNoteKind.Footnote
+            ? n.ToString(CultureInfo.InvariantCulture)
+            : DocxNumbering.Format(n, "lowerRoman");
+        _noteMarks[(kind, id)] = mark;
+        _noteRefs.Add(new NoteSource(kind, id, mark));
+        return mark;
+    }
+
+    private IReadOnlyList<DocNote> ReadNotes()
+    {
+        if (_noteRefs.Count == 0) return Array.Empty<DocNote>();
+        var notes = new List<DocNote>();
+        try
+        {
+            var footnotes = _main.FootnotesPart?.Footnotes?.Elements<Footnote>()
+                .Where(f => f.Id?.Value is { } id)
+                .GroupBy(f => f.Id!.Value).ToDictionary(g => g.Key, g => (OpenXmlElement)g.First());
+            var endnotes = _main.EndnotesPart?.Endnotes?.Elements<Endnote>()
+                .Where(f => f.Id?.Value is { } id)
+                .GroupBy(f => f.Id!.Value).ToDictionary(g => g.Key, g => (OpenXmlElement)g.First());
+
+            // Footnotes first, then endnotes, each in the order they are first referenced. A note may itself
+            // reference another note, so the list can grow while it is read.
+            foreach (var kind in new[] { DocNoteKind.Footnote, DocNoteKind.Endnote })
+            {
+                for (var i = 0; i < _noteRefs.Count; i++)
+                {
+                    var r = _noteRefs[i];
+                    if (r.Kind != kind) continue;
+                    var source = kind == DocNoteKind.Footnote ? footnotes : endnotes;
+                    var blocks = new List<DocBlock>();
+                    if (source is not null && source.TryGetValue(r.Id, out var el))
+                    {
+                        WalkBlocks(el.ChildElements, blocks);
+                    }
+                    notes.Add(new DocNote(kind, r.Mark, TrimNoteStart(blocks)));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Warn($"Skipping unreadable footnotes/endnotes: {ex.Message}");
+        }
+        return notes;
+    }
+
+    /// <summary>The note text usually starts with a space after the (skipped) automatic mark.</summary>
+    private static IReadOnlyList<DocBlock> TrimNoteStart(List<DocBlock> blocks)
+    {
+        var i = blocks.FindIndex(b => b is DocParagraph);
+        if (i < 0 || blocks[i] is not DocParagraph p || p.Runs.Count == 0) return blocks;
+        var runs = p.Runs.ToList();
+        while (runs.Count > 0)
+        {
+            var t = runs[0].Text.TrimStart(' ', '\u00A0', '\t');
+            if (t.Length > 0) { runs[0] = runs[0] with { Text = t }; break; }
+            runs.RemoveAt(0);
+        }
+        blocks[i] = p with { Runs = runs };
+        return blocks;
     }
 
     private static DocPageSetup ReadPageSetup(Body body)
@@ -135,6 +221,10 @@ internal sealed class DocxReader
                 case CustomXmlBlock cx:
                     WalkBlocks(cx.ChildElements, output);
                     break;
+                case InsertedRun or MoveToRun:
+                    // Tracked insertions can wrap whole paragraphs; the insertion is part of the current text.
+                    WalkBlocks(child.ChildElements, output);
+                    break;
             }
         }
     }
@@ -157,10 +247,10 @@ internal sealed class DocxReader
         }
 
         var rows = new List<DocRow>();
-        foreach (var row in t.Elements<TableRow>())
+        foreach (var row in Unwrap<TableRow>(t))
         {
             var cells = new List<DocCell>();
-            foreach (var cell in row.Elements<TableCell>())
+            foreach (var cell in Unwrap<TableCell>(row))
             {
                 int? span = cell.TableCellProperties?.GridSpan?.Val?.Value;
                 var inner = new List<DocBlock>();
@@ -172,6 +262,26 @@ internal sealed class DocxReader
             rows.Add(new DocRow(cells));
         }
         return new DocTable(rows, widths);
+    }
+
+    /// <summary>
+    /// Direct children of type <typeparamref name="T"/>, also those wrapped in content controls (w:sdt) or custom XML,
+    /// which Word uses for repeating sections and data-bound rows and cells.
+    /// </summary>
+    private static IEnumerable<T> Unwrap<T>(OpenXmlElement parent) where T : OpenXmlElement
+    {
+        foreach (var child in parent.ChildElements)
+        {
+            switch (child)
+            {
+                case T match:
+                    yield return match;
+                    break;
+                case SdtRow or SdtCell or SdtContentRow or SdtContentCell or CustomXmlRow or CustomXmlCell:
+                    foreach (var inner in Unwrap<T>(child)) yield return inner;
+                    break;
+            }
+        }
     }
 
     private static void Flatten(List<DocBlock> blocks, List<DocParagraph> into)
@@ -226,14 +336,27 @@ internal sealed class DocxReader
 
         if (DocxStyles.OnOff(pPr?.PageBreakBefore) == true) AddPageBreak(output);
 
-        var skip = acc.Runs.Count == 0 && acc.Images.Count > 0 && list is null;
-        if (!skip)
-            output.Add(new DocParagraph(acc.Runs, heading, list, align, before, after));
-        output.AddRange(acc.Images);
+        // A paragraph without any text still produces one (empty) paragraph, except when it only holds pictures
+        // or text boxes. A page break inside the paragraph splits it: "A<br type=page/>B" becomes A, page break, B.
+        var anyText = acc.Segments.Any(seg => seg.Runs.Count > 0);
+        var anyExtras = acc.Segments.Any(seg => seg.Extras.Count > 0);
+        var listUsed = false;
+        for (var i = 0; i < acc.Segments.Count; i++)
+        {
+            var seg = acc.Segments[i];
+            if (i > 0) AddPageBreak(output);
+            var emit = seg.Runs.Count > 0 || (!anyText && i == 0 && (!anyExtras || list is not null));
+            if (emit)
+            {
+                output.Add(new DocParagraph(seg.Runs, heading, listUsed ? null : list, align, before, after));
+                listUsed = true;
+            }
+            output.AddRange(seg.Extras);
+        }
 
         var sect = pPr?.GetFirstChild<SectionProperties>();
         var sectType = sect?.GetFirstChild<SectionType>()?.Val?.InnerText;
-        if (acc.PageBreak || (sect is not null && sectType != "continuous")) AddPageBreak(output);
+        if (sect is not null && sectType != "continuous") AddPageBreak(output);
     }
 
     private void CollectInline(OpenXmlElement container, StyleProps paraStyle, ParaAcc acc)
@@ -245,12 +368,53 @@ internal sealed class DocxReader
                 case Run run:
                     AddRun(run, paraStyle, acc);
                     break;
-                case Hyperlink or SimpleField or InsertedRun or SdtRun or SdtContentRun or CustomXmlRun:
+                case Hyperlink or SimpleField or InsertedRun or MoveToRun or SdtRun or SdtContentRun or CustomXmlRun
+                    or BidirectionalOverride or BidirectionalEmbedding:
                     CollectInline(child, paraStyle, acc);
+                    break;
+                case DeletedRun or MoveFromRun:
+                    // Tracked deletions are not part of the current text.
+                    break;
+                case AlternateContent ac:
+                    if (PickBranch(ac) is { } branch) CollectInline(branch, paraStyle, acc);
+                    break;
+                case DocumentFormat.OpenXml.Math.OfficeMath or DocumentFormat.OpenXml.Math.Paragraph:
+                    var math = string.Concat(child.Descendants<DocumentFormat.OpenXml.Math.Text>().Select(t => t.Text));
+                    if (math.Length > 0) acc.Current.Runs.Add(new DocRun(math, false, false, false, null));
+                    break;
+                case OpenXmlUnknownElement unknown when unknown.LocalName == "smartTag":
+                    // w:smartTag has no class in Open XML SDK 3.x, so its runs arrive as unknown XML. Re-parse them.
+                    CollectSmartTag(unknown, paraStyle, acc);
                     break;
             }
         }
     }
+
+    private void CollectSmartTag(OpenXmlUnknownElement smartTag, StyleProps paraStyle, ParaAcc acc)
+    {
+        foreach (var child in smartTag.ChildElements)
+        {
+            if (child.NamespaceUri != smartTag.NamespaceUri) continue;
+            switch (child.LocalName)
+            {
+                case "r":
+                    AddRun(new Run(child.OuterXml), paraStyle, acc);
+                    break;
+                case "smartTag" when child is OpenXmlUnknownElement nested:
+                    CollectSmartTag(nested, paraStyle, acc);
+                    break;
+                case "hyperlink" or "fldSimple" or "ins" or "customXml" or "sdt":
+                    var wrapper = new Paragraph();
+                    wrapper.InnerXml = child.OuterXml;
+                    CollectInline(wrapper, paraStyle, acc);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The mc:Choice Word wrote (modern markup) or else the mc:Fallback, never both.</summary>
+    private static OpenXmlElement? PickBranch(AlternateContent ac) =>
+        (OpenXmlElement?)ac.GetFirstChild<AlternateContentChoice>() ?? ac.GetFirstChild<AlternateContentFallback>();
 
     private void AddRun(Run run, StyleProps paraStyle, ParaAcc acc)
     {
@@ -262,9 +426,20 @@ internal sealed class DocxReader
         bool bold = direct.Bold ?? cs.Bold ?? paraStyle.Bold ?? false;
         bool italic = direct.Italic ?? cs.Italic ?? paraStyle.Italic ?? false;
         bool underline = direct.Underline ?? cs.Underline ?? paraStyle.Underline ?? false;
+        bool hidden = direct.Hidden ?? cs.Hidden ?? paraStyle.Hidden ?? false;
         double? size = direct.SizePt ?? cs.SizePt ?? paraStyle.SizePt;
 
+        // Hidden text (w:vanish) is not shown or printed by Word, so it is not converted either.
+        if (hidden) return;
+
         var sb = new StringBuilder();
+        void Flush()
+        {
+            if (sb.Length == 0) return;
+            acc.Current.Runs.Add(new DocRun(sb.ToString(), bold, italic, underline, size));
+            sb.Clear();
+        }
+
         foreach (var el in run.ChildElements)
         {
             switch (el)
@@ -272,28 +447,76 @@ internal sealed class DocxReader
                 case Text t:
                     sb.Append(t.Text);
                     break;
-                case TabChar:
+                case TabChar or PositionalTab:
                     sb.Append('\t');
                     break;
                 case NoBreakHyphen:
                     sb.Append('-');
                     break;
+                case SoftHyphen:
+                    // Only visible when Word breaks the line there.
+                    break;
                 case CarriageReturn:
                     sb.Append('\n');
                     break;
                 case Break br:
-                    var type = br.Type?.InnerText;
-                    if (type == "page") acc.PageBreak = true;
+                    if (br.Type?.InnerText == "page")
+                    {
+                        Flush();
+                        acc.PageBreak();
+                    }
                     else sb.Append('\n');
+                    break;
+                case FootnoteReference fr when fr.Id?.Value is { } fid:
+                    var fmark = NoteMark(DocNoteKind.Footnote, fid);
+                    if (fr.CustomMarkFollows?.Value != true) sb.Append(DocModel.NoteMarker(fmark));
+                    break;
+                case EndnoteReference er when er.Id?.Value is { } eid:
+                    var emark = NoteMark(DocNoteKind.Endnote, eid);
+                    if (er.CustomMarkFollows?.Value != true) sb.Append(DocModel.NoteMarker(emark));
                     break;
             }
         }
-        if (sb.Length > 0) acc.Runs.Add(new DocRun(sb.ToString(), bold, italic, underline, size));
+        Flush();
+
+        // Text boxes (DrawingML wps:txbx or VML v:textbox) become their own paragraphs after this one.
+        foreach (var box in FindTextBoxes(run))
+        {
+            if (_textBoxDepth > 8) break;
+            _textBoxDepth++;
+            try { WalkBlocks(box.ChildElements, acc.Current.Extras); }
+            finally { _textBoxDepth--; }
+        }
 
         foreach (var drawing in run.Descendants<DocumentFormat.OpenXml.Wordprocessing.Drawing>())
         {
+            // Pictures inside a text box of this run are read together with the text box.
+            if (drawing.Ancestors<TextBoxContent>().Any(tb => tb.Ancestors<Run>().Contains(run))) continue;
             var img = ReadImage(drawing);
-            if (img is not null) acc.Images.Add(img);
+            if (img is not null) acc.Current.Extras.Add(img);
+        }
+    }
+
+    /// <summary>Outermost text box contents in <paramref name="element"/>, one branch per mc:AlternateContent.</summary>
+    private static IEnumerable<TextBoxContent> FindTextBoxes(OpenXmlElement element)
+    {
+        foreach (var child in element.ChildElements)
+        {
+            switch (child)
+            {
+                case TextBoxContent box:
+                    yield return box;
+                    break;
+                case AlternateContent ac:
+                    if (PickBranch(ac) is { } branch)
+                        foreach (var b in FindTextBoxes(branch)) yield return b;
+                    break;
+                case Text or RunProperties:
+                    break;
+                default:
+                    foreach (var b in FindTextBoxes(child)) yield return b;
+                    break;
+            }
         }
     }
 
