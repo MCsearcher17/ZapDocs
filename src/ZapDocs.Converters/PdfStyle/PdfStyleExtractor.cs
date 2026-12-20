@@ -28,6 +28,7 @@ public static partial class PdfStyleExtractor
         public string Text = string.Empty;
         public PdfTextStyle Style;
         public double Left, Right, Baseline;
+        public double InkBottom = double.NaN, InkTop = double.NaN;
         public bool SpaceBefore;
         public bool Upright = true;
         public int Script;
@@ -69,12 +70,14 @@ public static partial class PdfStyleExtractor
             var fontNames = new HashSet<string>(StringComparer.Ordinal);
             var raw = new List<Raw>();
             var pageOf = new List<int>();
+            var rules = new List<PdfHorizontalRule>();
+            var heights = new Dictionary<int, double>();
             var failedPages = 0;
 
             for (var number = 1; number <= pageCount; number++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var glyphs = ReadPageWithRetry(document, pdfPath, number, descriptors, traitsCache, fontNames);
+                var glyphs = ReadPageWithRetry(document, pdfPath, number, descriptors, traitsCache, fontNames, rules, heights);
                 if (glyphs is null)
                 {
                     failedPages++;
@@ -95,7 +98,8 @@ public static partial class PdfStyleExtractor
                 throw new ConversionException(ConversionErrorCode.CorruptFile,
                     "None of the PDF pages could be read.");
 
-            var map = BuildMap(raw, pageOf, pageCount);
+            var map = BuildMap(raw, pageOf, pageCount, rules);
+            map.PageHeights = heights;
             Log.Info(string.Create(CultureInfo.InvariantCulture,
                 $"PDF style map: {pageCount} pages, {map.Glyphs.Count} glyphs, {fontNames.Count} fonts ({string.Join(", ", fontNames.Take(8))})"));
             return map;
@@ -111,13 +115,17 @@ public static partial class PdfStyleExtractor
     /// resource). Returns null when the page stays unreadable — the caller counts it, it is logged here.
     /// </summary>
     private static List<Raw>? ReadPageWithRetry(PdfDocument document, string pdfPath, int number,
-        PdfFontDescriptorReader descriptors, Dictionary<string, PdfFontTraits> traitsCache, HashSet<string> fontNames)
+        PdfFontDescriptorReader descriptors, Dictionary<string, PdfFontTraits> traitsCache, HashSet<string> fontNames,
+        List<PdfHorizontalRule> rules, Dictionary<int, double> heights)
     {
         try
         {
             var page = document.GetPage(number);
             descriptors.ScanPage(page);
-            return ReadPage(page, descriptors, traitsCache, fontNames);
+            var glyphs = ReadPage(page, descriptors, traitsCache, fontNames);
+            ReadRules(page, number, rules);
+            heights[number] = page.Height;
+            return glyphs;
         }
         catch (Exception first) when (first is not OperationCanceledException and not PdfDocumentEncryptedException)
         {
@@ -128,7 +136,10 @@ public static partial class PdfStyleExtractor
                 var freshDescriptors = new PdfFontDescriptorReader(fresh);
                 var page = fresh.GetPage(number);
                 freshDescriptors.ScanPage(page);
-                return ReadPage(page, freshDescriptors, traitsCache, fontNames);
+                var glyphs = ReadPage(page, freshDescriptors, traitsCache, fontNames);
+                ReadRules(page, number, rules);
+                heights[number] = page.Height;
+                return glyphs;
             }
             catch (Exception second) when (second is not OperationCanceledException and not PdfDocumentEncryptedException)
             {
@@ -174,6 +185,21 @@ public static partial class PdfStyleExtractor
                 right = left + letter.Width;
 
             var step = (right - left) / pieces.Count;
+            double inkBottom = double.NaN, inkTop = double.NaN;
+            try
+            {
+                var box = letter.GlyphRectangle;
+                if (box.Height > 0 && box.Height < 6 * size)
+                {
+                    inkBottom = box.Bottom;
+                    inkTop = box.Top;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // No outline box for this glyph: positions use the baseline and size.
+            }
+
             for (var k = 0; k < pieces.Count; k++)
             {
                 result.Add(new Raw
@@ -183,6 +209,8 @@ public static partial class PdfStyleExtractor
                     Left = left + k * step,
                     Right = left + (k + 1) * step,
                     Baseline = letter.StartBaseLine.Y,
+                    InkBottom = inkBottom,
+                    InkTop = inkTop,
                     SpaceBefore = pendingSpace && k == 0,
                     Upright = letter.TextOrientation == TextOrientation.Horizontal,
                 });
@@ -395,7 +423,7 @@ public static partial class PdfStyleExtractor
         }
     }
 
-    private static PdfStyleMap BuildMap(List<Raw> raw, List<int> pageOf, int pageCount)
+    private static PdfStyleMap BuildMap(List<Raw> raw, List<int> pageOf, int pageCount, List<PdfHorizontalRule> rules)
     {
         // Pass 1: body family from glyphs whose font family is known.
         var known = new List<PdfStyledGlyph>(raw.Count);
@@ -418,11 +446,12 @@ public static partial class PdfStyleExtractor
             glyphs.Add(ToGlyph(r, pageOf[i], style));
         }
 
-        return new PdfStyleMap(glyphs, pageCount);
+        return new PdfStyleMap(glyphs, pageCount, rules);
     }
 
     private static PdfStyledGlyph ToGlyph(Raw r, int page, PdfTextStyle style) =>
-        new(r.Text, style, page, r.Left, r.Baseline, Math.Max(0, r.Right - r.Left), r.GapBefore, r.LineStart, r.Script);
+        new(r.Text, style, page, r.Left, r.Baseline, Math.Max(0, r.Right - r.Left), r.GapBefore, r.LineStart, r.Script,
+            r.InkBottom, r.InkTop);
 
     private static bool IsMathSymbol(string text) =>
         text.Length > 0 && CharUnicodeInfo.GetUnicodeCategory(text, 0) == UnicodeCategory.MathSymbol;

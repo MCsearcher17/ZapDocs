@@ -32,7 +32,7 @@ internal sealed class DocxPdfRenderer
 
     public void Render(string outputPath, IProgress<double>? progress, CancellationToken ct)
     {
-        var blocks = _model.Blocks;
+        var blocks = _model.Blocks.Concat(_model.NotesAsBlocks()).ToList();
         var total = Math.Max(1, blocks.Count);
         for (var i = 0; i < blocks.Count; i++)
         {

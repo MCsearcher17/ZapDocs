@@ -38,7 +38,7 @@ internal static class PdfHeadingClassifier
     /// <summary>Returns 0 (not a heading) or the heading level 1..3.</summary>
     internal static int Classify(PdfParagraphModel p, double bodySize)
     {
-        if (p.CharCount == 0 || p.CharCount > 200 || p.LineCount > 3)
+        if (p.CharCount == 0 || p.CharCount > 200 || p.LineCount > 3 || p.TabStops.Count > 0)
             return 0;
 
         var ratio = p.Size / bodySize;

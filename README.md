@@ -32,7 +32,7 @@ ZapDocs iki tür dönüşüm motoru kullanır:
 Sınırlamalar:
 
 - `.doc` (eski Word biçimi) dosyaları yalnızca Microsoft Word ile dönüştürülebilir.
-- Yerleşik PDF → Word motoru yalnızca metni, temel biçimleri ve görselleri taşır. Tablolar düz metin olarak aktarılır.
+- Yerleşik PDF → Word motoru metni, temel biçimleri, tabloları, üst/alt bilgiyi ve görselleri taşır. Vektör çizimler (diyagram, devre şeması) çizim olarak aktarılmaz; yalnızca etiketleri yerinde kalır. Çok sütunlu sayfalar tek sütun olarak, doğru okuma sırasıyla aktarılır.
 - Taranmış PDF'ler (OCR) v1 sürümünde desteklenmez. Metin içermeyen PDF'lerin dönüştürülmesi hata ile sonuçlanır.
 
 ## Gereksinimler
@@ -52,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-and-test.ps1
 
 Ya da Dosya Gezgini'nde `scripts\run-tests.cmd` dosyasına çift tıklayın.
 
-Betik sırasıyla .NET 10 SDK sürümünü denetler, paketleri geri yükler, Release yapılandırmasında derler ve 63 testi çalıştırır. Microsoft Word kuruluysa Word motoru da gerçek Word ile sınanır. Tüm çıktı `TestResults\test-output.txt` dosyasına, ZapDocs günlükleri `TestResults\logs` klasörüne kaydedilir.
+Betik sırasıyla .NET 10 SDK sürümünü denetler, paketleri geri yükler, Release yapılandırmasında derler ve tüm xUnit testlerini çalıştırır. Microsoft Word kuruluysa Word motoru da gerçek Word ile sınanır; Word yoksa (veya `ZAPDOCS_SKIP_WORD=1` ayarlıysa) Word testleri "atlandı" (skipped) olarak raporlanır. Tüm çıktı `TestResults\test-output.txt` dosyasına, ZapDocs günlükleri `TestResults\logs` klasörüne kaydedilir.
 
 Derledikten sonra uygulama: `src\ZapDocs.App\bin\Release\net10.0-windows\ZapDocs.exe`
 
@@ -66,6 +66,20 @@ Bir PDF'in Word'e dönüşümünün yazı tipi, boyut, kalın/italik, aksan ve k
 Sonuçlar `ZapDocs-samples\ZapDocs-fidelity\<PDF adı>\` klasörüne yazılır: `fidelity-<motor>.md` raporu ve `<PDF adı>.<motor>.docx` dosyası. Konsol çıktısının tamamı `ZapDocs-fidelity\fidelity-log.txt` dosyasına da kaydedilir.
 
 Ölçütler ve dönüşüm kuralları için [docs/FIDELITY.md](docs/FIDELITY.md), sürüm notları için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
+
+## Sürekli entegrasyon (CI) ve kalite kapısı
+
+Her push ve pull request'te GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) bir Windows makinesinde şunları yapar:
+
+1. `scripts\build-and-test.ps1` ile derler ve testleri çalıştırır. GitHub'ın Windows makinelerinde Office olmadığı için Word testleri atlanır.
+2. Test özetini (toplam, geçen, kalan, atlanan) iş özetine yazar.
+3. **Fidelity regresyon kapısını** çalıştırır: [tests/fidelity/baseline.json](tests/fidelity/baseline.json) içindeki her dosya yerleşik motorla dönüştürülür ve kayıtlı değerlerle karşılaştırılır.
+   - `pdf-docx`: PDF → Word; hizalama, yazı tipi, boyut, kalın, italik yüzdesi `tolerancePercent` (0,5 puan) kadardan fazla düşerse, kalan ayrık aksan veya eksik kelime aralığı sayısı artarsa kapı başarısız olur.
+   - `docx-txt`: Word → TXT; çıktı `tests/fidelity/expected/` içindeki onaylı metinle birebir aynı olmalıdır.
+   - `expectError: true`: taranmış, şifreli veya bozuk dosyalar anlaşılır bir hatayla reddedilmelidir.
+4. Test sonuçlarını ve fidelity raporlarını `test-results` adlı artifact olarak yükler.
+
+Aynı kapıyı yerelde çalıştırmak için `scripts\fidelity-gate.cmd` dosyasına çift tıklayın. Bir değişiklik sonucu bilerek değiştiriyorsa (ör. bir iyileştirme), `scripts\fidelity-gate.cmd --update` ile taban değerleri yenileyin ve `git diff` ile inceledikten sonra commit edin. Korpusa yeni bir belge eklemek için dosyayı `tests\fidelity\corpus\` klasörüne koyup `--update` çalıştırmanız yeterli; taban değeri olmayan yeni dosya CI'da hata verir.
 
 ## Taşınabilir sürüm oluşturma
 

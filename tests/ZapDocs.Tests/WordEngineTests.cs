@@ -1,7 +1,6 @@
 using ZapDocs.Converters;
 using ZapDocs.Converters.Word;
 using ZapDocs.Core;
-using Xunit.Abstractions;
 
 namespace ZapDocs.Tests;
 
@@ -17,29 +16,9 @@ public class WordEngineTests
     /// <summary>Longer than the engine's own watchdogs (90 s start + 120/300 s per file), so those fire first.</summary>
     private static readonly TimeSpan WordTimeout = TimeSpan.FromMinutes(7);
 
-    private readonly ITestOutputHelper _output;
-
-    public WordEngineTests(ITestOutputHelper output)
-    {
-        _output = output;
-    }
-
-    /// <summary>Returns false (and writes a note) when Microsoft Word is not installed, so the test passes without it.</summary>
-    private bool WordAvailable()
-    {
-        if (WordDetector.IsInstalled())
-            return true;
-
-        _output.WriteLine("Microsoft Word is not installed; skipping this Word engine test.");
-        return false;
-    }
-
-    [Fact]
+    [WordFact]
     public async Task Word_converts_sample_pdf_to_docx()
     {
-        if (!WordAvailable())
-            return;
-
         using var dir = new TempDir();
         var output = dir.Combine("sample.docx");
 
@@ -51,12 +30,9 @@ public class WordEngineTests
         Assert.Contains("Türkçe", TestHelpers.ReadDocxText(output));
     }
 
-    [Fact]
+    [WordFact]
     public async Task Word_converts_sample_docx_to_pdf_readable_by_pdfpig()
     {
-        if (!WordAvailable())
-            return;
-
         using var dir = new TempDir();
         var output = dir.Combine("sample.pdf");
 
@@ -68,12 +44,9 @@ public class WordEngineTests
         Assert.Contains("Ayşe", TestHelpers.ReadPdfText(output));
     }
 
-    [Fact]
+    [WordFact]
     public async Task Word_two_file_batch_through_ConversionService_completes_both_files()
     {
-        if (!WordAvailable())
-            return;
-
         using var dir = new TempDir();
         var service = new ConversionService(ConverterCatalog.CreateRegistry(), () => EnginePreference.WordOnly);
         var requests = new[]

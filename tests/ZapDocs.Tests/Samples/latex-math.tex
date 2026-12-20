@@ -1,0 +1,44 @@
+% Display equations for the PDF to Word math tests (RestorerMathTests). Build: pdflatex latex-math.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage[margin=2.2cm]{geometry}
+\renewcommand{\theequation}{9-\arabic{equation}}
+\pagestyle{empty}
+\begin{document}
+\section*{Transfer curve}
+In the forward-active region $i_C = \beta_F i_B$, and the circuit of the figure gives the output voltage
+of the inverter as a function of the input voltage and the two resistors of the stage:
+\begin{equation}
+v_{OUT} = V_{CC} - \beta_F \frac{R_C}{R_B} (v_{IN} - V_f)
+\end{equation}
+for $v_{IN} > V_f$. Close to saturation both junctions conduct, and the Ebers-Moll equations give
+\begin{equation}
+V_{CE} = V_T \ln \frac{\beta_F \left[(\beta_R + 1) I_B + I_C\right]}{\beta_R(\beta_F I_B - I_C)}, \qquad
+I_S e^{V_{BE}/V_T} = \frac{\beta_F[(\beta_R+1)I_B + I_C]}{\beta_F + \beta_R + 1}
+\end{equation}
+The exact points of the curve follow from the diode relation, evaluated at two currents:
+\begin{align*}
+I_C &= \frac{5 - 4.95}{1\,\mathrm{k\Omega}} = 0.05\,\mathrm{mA}, \quad V_{BE} = 0.02585 \ln \frac{0.05 \times 10^{-3}}{10^{-16}} = 0.6964\,\mathrm{V}\\
+v_{IN} &= 0.5\,\mu\mathrm{A} \times 100\,\mathrm{k\Omega} + 0.6964 = 0.7464\,\mathrm{V}
+\end{align*}
+In the triode region the drain current is quadratic in the overdrive, and the input that gives the output is
+\begin{equation}
+v_{IN} = V_{TR} + \sqrt{\frac{2 I_D}{K}} + v_{OUT}^{2}
+\end{equation}
+which is the value used in the table below. Assuming constant current gives
+$v_{IN} - 1.5 = \sqrt{2.5/(0.25 \times 1.025)} = 3.1235\,\mathrm{V}$, which is larger than the output, so the
+device is in the triode region, and the output swing and gain follow as
+\[
+V_{out,pp} = 5 - 0.1724 = 4.8276\,\mathrm{V}, \quad \mathrm{Gain} = -\tfrac{4.8276}{6} = -0.8046
+\]
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Parameter of the device & Value \\
+\hline
+threshold voltage & 1.5 V \\
+\hline
+\end{tabular}
+\end{center}
+\end{document}

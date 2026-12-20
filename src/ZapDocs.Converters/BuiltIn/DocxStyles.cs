@@ -13,6 +13,7 @@ internal sealed class StyleProps
     public bool? Italic;
     public bool? Underline;
     public double? SizePt;
+    public bool? Hidden;
     public int? Heading;
     public string? Align;
     public double? Before;
@@ -27,6 +28,7 @@ internal sealed class StyleProps
         Italic ??= other.Italic;
         Underline ??= other.Underline;
         SizePt ??= other.SizePt;
+        Hidden ??= other.Hidden;
         Heading ??= other.Heading;
         Align ??= other.Align;
         Before ??= other.Before;
@@ -85,6 +87,10 @@ internal sealed class DocxStyles
         _paraCache[key] = result;
         return result;
     }
+
+    /// <summary>numId set in the pPr of a (numbering) style or its basedOn chain; used by numStyleLink.</summary>
+    public int? NumIdOfStyle(string? styleId) =>
+        string.IsNullOrEmpty(styleId) || !_styles.ContainsKey(styleId) ? null : ResolveChain(styleId).NumId;
 
     /// <summary>Effective properties of a character style (no defaults).</summary>
     public StyleProps ResolveCharacter(string? styleId)
@@ -153,6 +159,7 @@ internal sealed class DocxStyles
         target.Italic = OnOff(rPr.GetFirstChild<Italic>()) ?? target.Italic;
         target.Underline = UnderlineOf(rPr.GetFirstChild<Underline>()) ?? target.Underline;
         target.SizePt = HalfPoints(rPr.GetFirstChild<FontSize>()) ?? target.SizePt;
+        target.Hidden = OnOff(rPr.GetFirstChild<Vanish>()) ?? target.Hidden;
     }
 
     /// <summary>Reads outline level, alignment, spacing and numbering from any paragraph-properties container.</summary>

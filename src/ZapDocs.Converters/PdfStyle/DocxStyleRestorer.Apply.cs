@@ -212,7 +212,7 @@ public static partial class DocxStyleRestorer
         return pieces;
     }
 
-    /// <summary>Writes family, size, bold and italic (always explicit, also "off") into an rPr, keeping all other properties.</summary>
+    /// <summary>Writes family, size, bold, italic (always explicit, also "off") and sub/superscript into an rPr, keeping all other properties.</summary>
     private static void ApplyTarget(XElement rPr, DocxTarget target)
     {
         SetFonts(rPr, target.Family);
@@ -223,6 +223,10 @@ public static partial class DocxStyleRestorer
         var hp = target.HalfPoints.ToString(CultureInfo.InvariantCulture);
         Wx.SetRPrChild(rPr, "sz", hp);
         Wx.SetRPrChild(rPr, "szCs", hp);
+        if (target.VertAlign != 0)
+            Wx.SetRPrChild(rPr, "vertAlign", target.VertAlign > 0 ? "superscript" : "subscript");
+        else
+            rPr.Element(Wx.VertAlign)?.Remove();
 
         // Word stretched/condensed the text (w:w 96–115 %, w:spacing) so that its substitute font matched the PDF's
         // line widths. The real font is metric-compatible with the PDF font and needs no such correction; left in

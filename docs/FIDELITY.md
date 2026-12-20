@@ -85,3 +85,19 @@ exception the Word output is kept as it is and a warning is logged.
 Uses `PdfFontClassifier` for family/bold/italic, `DiacriticComposer` for text, keeps the real size of every run
 (headings keep their PDF size and are still mapped to Heading 1–3 styles for navigation, with explicit run size and
 bold), sets Normal to the PDF body style, and keeps subscripts/superscripts as `w:vertAlign`.
+
+Layout (built-in engine):
+
+- Tables: `PdfRulings` reads straight lines and thin boxes from the page paths. `PdfTableDetector` finds ruled grids
+  (touching horizontal + vertical rulings, ≥ 70 % of lattice edges drawn, full top and bottom border; missing inner
+  borders become `gridSpan` / `vMerge`), rule-only tables (≥ 2 horizontal rules of equal width with text gutters
+  between them, booktabs) and borderless tables (≥ 3 rows, ≥ 3 columns of short texts with gutters ≥ 1.5 × size).
+  A text row whose first column is empty continues the row above. Column alignment: right when the right edges line
+  up, centred when the centres do.
+- Diagrams: clusters of vector shapes (not only horizontal lines) with short labels inside; their labels become one
+  paragraph per row with left tab stops and an exact line height.
+- Running text: paragraphs in the top / bottom 12 % of the page repeated (digits ignored) on ≥ 40 % of the pages move
+  to the DOCX header / footer; a number that grows with the page becomes a PAGE field.
+- Page setup and paragraphs: margins, indents (hanging indents included), line spacing and paragraph spacing are
+  measured from the PDF. Pages whose text reaches the bottom get no hard page break.
+

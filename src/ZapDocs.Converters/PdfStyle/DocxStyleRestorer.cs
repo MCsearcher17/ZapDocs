@@ -6,7 +6,8 @@ using ZapDocs.Core;
 namespace ZapDocs.Converters.PdfStyle;
 
 /// <summary>Target character formatting of one DOCX character (value equality: equal targets share a run).</summary>
-internal sealed record DocxTarget(string Family, int HalfPoints, bool Bold, bool Italic);
+/// <param name="VertAlign">1 superscript, -1 subscript, 0 baseline (taken from the PDF glyph position).</param>
+internal sealed record DocxTarget(string Family, int HalfPoints, bool Bold, bool Italic, int VertAlign = 0);
 
 /// <summary>Per-paragraph result of the alignment: target style and gap flag for every visible character.</summary>
 internal sealed class ParaPlan
@@ -150,6 +151,33 @@ public static partial class DocxStyleRestorer
                 {
                     dirty.Add(part.Name);
                     Log.Info($"Style restore: widened {columns} table column(s) in {part.Name}.");
+                }
+            }
+
+            foreach (var part in parts)
+            {
+                var breaks = RestorePageBreaks(part, glyphs, map.PageHeights);
+                if (breaks > 0)
+                {
+                    dirty.Add(part.Name);
+                    Log.Info($"Style restore: {breaks} PDF page break(s) restored in {part.Name}.");
+                }
+            }
+
+            // Glyph of every character, for the figure fixes that run after the equations changed the text.
+            var lookups = parts.Where(p => p.Match.Length > 0).ToDictionary(p => p, p => new GlyphLookup(p));
+
+            // Display equations: Office Math in place of Word's broken pieces (after all edits that use the alignment).
+            RestoreEquations(parts, map, dirty, cancellationToken);
+
+            // Figure labels Word took apart (they move characters, so they come last).
+            foreach (var (part, lookup) in lookups)
+            {
+                var labels = RestoreFigureLabels(part, lookup, glyphs);
+                if (labels > 0)
+                {
+                    dirty.Add(part.Name);
+                    Log.Info($"Style restore: {labels} figure label(s) put back together in {part.Name}.");
                 }
             }
 

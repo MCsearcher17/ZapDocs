@@ -103,10 +103,14 @@ public static partial class DocxStyleRestorer
                 continue;
 
             var style = glyphs[j].Style;
-            var hp = chars[k].VertAlign != 0 ? SurroundingHalfPoints(chars, match, offset, glyphs, k, bodyHp) : style.HalfPoints;
+            // The PDF position decides sub/superscript: Word's PDF reflow often keeps a LaTeX subscript (v_OUT, I_C,
+            // 10^-16) on the baseline in a smaller size, or turns it into a superscript. A glyph the PDF shows on the
+            // baseline keeps what Word did.
+            var va = glyphs[j].Script != 0 ? glyphs[j].Script : chars[k].VertAlign;
+            var hp = va != 0 ? SurroundingHalfPoints(chars, match, offset, glyphs, k, bodyHp) : style.HalfPoints;
             if (string.IsNullOrWhiteSpace(style.Family) || hp < 2 || hp > 3276)
                 continue;
-            targets[k] = new DocxTarget(style.Family, hp, style.Bold, style.Italic);
+            targets[k] = new DocxTarget(style.Family, hp, style.Bold, style.Italic, va);
         }
 
         // An unmatched character between two characters with the same target takes that target (quotes, odd glyphs).
@@ -147,8 +151,11 @@ public static partial class DocxStyleRestorer
             if (c2.Pos != c1.Pos + 1 || c2.VertAlign != 0)
                 continue;
 
+            var g1 = glyphs[j1];
             var g2 = glyphs[j2];
-            if (!g2.GapBefore || g2.LineStart || g2.Script != 0)
+            if (g2.LineStart || g2.Script != 0)
+                continue;
+            if (!g2.GapBefore && !IsMathGap(g1, g2))
                 continue;
             if (NoSpaceBefore(c2.Text) || NoSpaceAfter(c1.Text))
                 continue;
@@ -180,6 +187,26 @@ public static partial class DocxStyleRestorer
             }
         }
         return bodyHp;
+    }
+
+    /// <summary>
+    /// LaTeX's math spacing in running text, narrower than a word space: around a binary operator
+    /// ("0.5 µA × 10 kΩ + 0.69") and the thin space between a number and its unit ("0.7014 V", "10 kΩ").
+    /// Word's reflow drops these gaps.
+    /// </summary>
+    private static bool IsMathGap(PdfStyledGlyph g1, PdfStyledGlyph g2)
+    {
+        if (g1.Page != g2.Page || g1.Text.Length != 1 || g2.Text.Length != 1)
+            return false;
+        var size = Math.Max(g1.Style.HalfPoints, g2.Style.HalfPoints) / 2.0;
+        var gap = g2.Left - (g1.Left + g1.Width);
+        if (gap < PdfMathReader.ThinGap * size || gap > 2 * size)
+            return false;
+        char a = g1.Text[0], b = g2.Text[0];
+        const string binary = "×+−±∓·÷";
+        if (binary.Contains(a) || binary.Contains(b))
+            return true;
+        return char.IsDigit(a) && (char.IsLetter(b) || "µΩ°%".Contains(b));
     }
 
     private static bool NoSpaceBefore(string text) => text.Length == 1 && ",.;:!?)]}".Contains(text[0]);

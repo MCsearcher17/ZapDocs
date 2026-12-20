@@ -39,6 +39,8 @@ public readonly record struct PdfTextStyle(string Family, double SizePt, bool Bo
 /// Baseline offset relative to the surrounding line text: 0 normal, 1 superscript, -1 subscript
 /// (smaller glyph clearly raised/lowered, e.g. the "max" of V_max).
 /// </param>
+/// <param name="InkBottom">Bottom of the drawn glyph outline; NaN when unknown. Big TeX delimiters hang below their baseline.</param>
+/// <param name="InkTop">Top of the drawn glyph outline; NaN when unknown.</param>
 public readonly record struct PdfStyledGlyph(
     string Text,
     PdfTextStyle Style,
@@ -48,20 +50,47 @@ public readonly record struct PdfStyledGlyph(
     double Width,
     bool GapBefore,
     bool LineStart,
-    int Script);
+    int Script,
+    double InkBottom = double.NaN,
+    double InkTop = double.NaN);
+
+/// <summary>
+/// A short thin horizontal stroke or filled bar of a page (PDF user space): fraction bars, the overline of a square
+/// root, underlines. Page-wide rules and table borders are included too; the math reader decides what they are.
+/// </summary>
+/// <param name="Page">1-based page number.</param>
+/// <param name="Left">Left end.</param>
+/// <param name="Right">Right end.</param>
+/// <param name="Y">Vertical centre.</param>
+public readonly record struct PdfHorizontalRule(int Page, double Left, double Right, double Y)
+{
+    public double Length => Right - Left;
+}
 
 /// <summary>All glyphs of a PDF in reading order (page by page, content order within a page).</summary>
 public sealed class PdfStyleMap
 {
     public PdfStyleMap(IReadOnlyList<PdfStyledGlyph> glyphs, int pageCount)
+        : this(glyphs, pageCount, [])
+    {
+    }
+
+    public PdfStyleMap(IReadOnlyList<PdfStyledGlyph> glyphs, int pageCount, IReadOnlyList<PdfHorizontalRule> rules)
     {
         Glyphs = glyphs;
         PageCount = pageCount;
+        Rules = rules;
     }
 
     public IReadOnlyList<PdfStyledGlyph> Glyphs { get; }
 
+    /// <summary>Thin horizontal rules of all pages (fraction bars, radical overlines, underlines, table rules).</summary>
+    public IReadOnlyList<PdfHorizontalRule> Rules { get; }
+
     public int PageCount { get; }
+
+    /// <summary>Height of each page in PDF units (1-based page number); empty when unknown.</summary>
+    public IReadOnlyDictionary<int, double> PageHeights { get; set; } = new Dictionary<int, double>();
 
     /// <summary>
     /// The body text style: the (Family, size rounded to 0.5 pt, not bold, not italic) combination that covers most
